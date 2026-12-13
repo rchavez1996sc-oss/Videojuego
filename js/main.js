@@ -13,6 +13,7 @@ import { initProps, furnish, loadVehicles, parkCars } from './props.js';
 import { warpScene } from './warp.js';
 import { P3, initPeople, makePerson, makeDog, play as play3, setProp } from './people3d.js';
 import * as X from './tex.js';
+import * as FX from './fx.js';
 import * as CT from './city.js';
 import { paintChar, paintDog, paintBike, CW, CH, DW, DH, BW } from './chars.js';
 import * as S from './story.js';
@@ -956,7 +957,7 @@ function rayWorld(o, d, maxD) { // returns distance to first solid
 function los(a, b) { const o = { x: a.x, y: a.y + 1.5, z: a.z }, dx = b.x - a.x, dy = (b.y + 1.4) - (a.y + 1.5), dz = b.z - a.z, L = Math.hypot(dx, dy, dz); const d = { x: dx / L, y: dy / L, z: dz / L }; return rayWorld(o, d, L - .5) >= L - .5; }
 
 /* ================= FX ================= */
-const fxs = [];
+const fxs = []; FX.initFx(scene, { groundY: (x, z) => groundY(x, z), solidAt: (x, y, z) => solidAt(x, y, z) }); let fovKick = 0;
 const sparkT = X.mkTex(X.radial([[0, 'rgba(255,255,255,1)'], [.3, 'rgba(255,255,255,.6)'], [1, 'rgba(255,255,255,0)']], 64));
 const partGeo = new THREE.BufferGeometry(), PMAX = 1500, pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 3), parts = [];
 partGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); partGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
@@ -1080,7 +1081,7 @@ function dodge() {
   let mx = 0, mz = 0; const [fx, fz] = fwd(camYaw); if (keys.KeyW) { mx += fx; mz += fz; } if (keys.KeyS) { mx -= fx; mz -= fz; } if (keys.KeyA) { mx += fz; mz -= fx; } if (keys.KeyD) { mx -= fz; mz += fx; }
   const l = Math.hypot(mx, mz); if (l < .1) { mx = -fx; mz = -fz; } else { mx /= l; mz /= l; } P.rollDir = [mx, mz]; if (!P.aim) P.face = Math.atan2(mx, mz);
 }
-function reload() { const id = curWid(), w = WEP[id]; if (!w.gun || P.reloadT > 0) return; if (P.mag[id] >= w.mag) return; if (P.ammo[id] <= 0) { toast('Sin munición'); return; } P.reloadT = w.reload; S.sfx('reload'); }
+function reload() { const id = curWid(), w = WEP[id]; if (!w.gun || P.reloadT > 0) return; if (P.mag[id] >= w.mag) return; if (P.ammo[id] <= 0) { toast('Sin munición'); return; } P.reloadT = w.reload; S.sfx('reload'); if (id === 'rev') { const [fx, fz] = fwd(P.face), n = w.mag - P.mag[id]; for (let i = 0; i < n; i++) FX.casing(P.x + fx * .3, P.y + 1.1, P.z + fz * .3, rnd(-.4, .4), rnd(-.4, .4), -fx * .3, -fz * .3); } }
 let aimSnap = null;
 function startAim() { // GTA-style soft lock on aim start
   let best = null, bs = .45; const [fx, fz] = fwd(camYaw);
@@ -1104,11 +1105,13 @@ function fire() {
     const t = (-B - Math.sqrt(disc)) / (2 * A); if (t < camDistNow || t > bt) continue; const hy = o.y + d.y * t - a.y; const top = a.kind === 'dog' ? .7 : (a.fall > .5 ? .5 : 1.78); if (hy < 0 || hy > top) continue; bt = t; best = { a, hy }; }
   const hp = new THREE.Vector3(o.x + d.x * bt, o.y + d.y * bt, o.z + d.z * bt);
   const [fx, fz] = fwd(P.bike ? camYaw : P.face), mz = new THREE.Vector3(P.x + fx * .55 + fz * .18, P.y + (P.bike ? 1.62 : 1.42), P.z + fz * .55 - fx * .18);
-  muzzle(mz.x, mz.y, mz.z); tracer(mz, hp);
+  muzzle(mz.x, mz.y, mz.z); tracer(mz, hp); FX.muzzleSmoke(mz.x, mz.y, mz.z, fx, fz); fovKick = Math.max(fovKick, w.recoil * 40 + 1.2);
+  if (id !== 'rev') FX.casing(mz.x - fx * .3, mz.y - .05, mz.z - fz * .3, fz, -fx, fx, fz);
   P.bloom = Math.min(1, P.bloom + .35); camPitch -= w.recoil; camYaw += rnd(-.012, .012);
   alertShots(P.x, P.z);
   if (best) { const a = best.a, head = best.hy > 1.5 && a.kind !== 'dog'; damage(a, w.dmg * (head ? 2.6 : 1), { dir: [d.x, d.z], kb: 2.5, head, gun: true }); if (head) stats.heads++; burst(hp.x, hp.y, hp.z, 14, a.alien ? 0x46f0d2 : 0x8a1010, 3, .5); }
-  else if (bt < 159) { burst(hp.x, hp.y, hp.z, 10, 0xffd8a0, 4, .3); burst(hp.x, hp.y, hp.z, 6, 0x8a8478, 1.5, .8, -2); }
+  else if (bt < 159) { const onG = hp.y - groundY(hp.x, hp.z) < .18, car = !onG && cars.some(c => Math.hypot(c.x - hp.x, c.z - hp.z) < 2.6), kind = onG ? 'ground' : car ? 'metal' : 'wall';
+    FX.impact(hp.x, hp.y, hp.z, d.x, d.y, d.z, kind); if (kind === 'metal') { burst(hp.x, hp.y, hp.z, 16, 0xffe0a0, 5, .25); S.sfx('block'); } else burst(hp.x, hp.y, hp.z, 6, 0xfff0d0, 3, .18); }
 }
 function damage(a, dmg, o = {}) {
   if (!a.alive) return;
@@ -1137,7 +1140,7 @@ function damage(a, dmg, o = {}) {
 }
 function kill(a, o) {
   a.alive = false; a.hp = 0; a.dead = true; a.act = 'hurt'; S.sfx(a.alien ? 'die' : 'hurt');
-  if (a.alien) { stats.kills++; S.sfx('kill'); a.dissolve = 1.2; burst(a.x, a.y + 1, a.z, 22, 0x46f0d2, 1.6, 1.1, 1.5); a.onDie && a.onDie(a); if (a.drop) dropItem(a.x, a.z, a.drop); else if (Math.random() < .75) dropItem(a.x + .4, a.z + .3, Math.random() < .2 ? 'heal' : 'ammo', 6 + (Math.random() * 3 | 0) * 3); }
+  if (a.alien) { stats.kills++; S.sfx('kill'); a.dissolve = 1.2; FX.ashPuff(a.x, a.y, a.z); if (o && (o.gun || o.melee) && !o.exec) slow(.3, .28); burst(a.x, a.y + 1, a.z, 22, 0x46f0d2, 1.6, 1.1, 1.5); a.onDie && a.onDie(a); if (a.drop) dropItem(a.x, a.z, a.drop); else if (Math.random() < .75) dropItem(a.x + .4, a.z + .3, Math.random() < .2 ? 'heal' : 'ammo', 6 + (Math.random() * 3 | 0) * 3); }
   else { a.fallT = 0; a.onDie && a.onDie(a); }
   if (a.token) { a.token = false; }
 }
@@ -1407,11 +1410,13 @@ function updAI(a, dt) {
       for (const c of cars) if (c.active && c.x != null && (c.v || 0) > 2) { const ah = c.vert ? [0, c.dir] : [c.dir, 0]; thr.push([c.x, c.z, ah[0] * c.v, ah[1] * c.v]); }
       for (const [vx0, vz0, vvx, vvz] of thr) {
         const sp = Math.hypot(vvx, vvz), ux = vvx / sp, uz = vvz / sp, rx = a.x - vx0, rz = a.z - vz0, along = rx * ux + rz * uz, lat = rx * uz - rz * ux;
-        if (along > 0 && along < sp * 1.6 + 3 && Math.abs(lat) < 2.4) { // in the path, under ~1.6 s away
+        // someone about to walk INTO the path stops at the edge and waits for it to pass (looks both ways, like real people)
+        if (along > -1 && along < sp * 2.6 + 6 && Math.abs(lat) >= 1.8 && Math.abs(lat) < 6 && a.mv > .2) { const [hx, hz] = fwd(a.face); if ((hx * uz - hz * ux) * Math.sign(lat) < -.25) { a.pause = Math.max(a.pause || 0, along / sp + .9); a.wait = 1; wantFace = Math.atan2(-rx, -rz); continue; } }
+        if (along > -.5 && along < sp * 2 + 5 && Math.abs(lat) < 2.6) { // in the path, under ~2 s away
           let s = Math.sign(lat) || (Math.random() < .5 ? -1 : 1); const ox = uz * s, oz = -ux * s;
           if (blockedAt(a.x + ox * 1.6, a.z + oz * 1.6)) s = -s;
           a.dodgeX = uz * s; a.dodgeZ = -ux * s; a.dodgeT = .9; a.dodgeSlow = 0; a.pause = 0;
-          if (!a.sayT && Math.random() < .7) bubble(a, pick(['¡Oe, cuidado!', '¡Ay, mamita!', '¡Mira por dónde vas, oe!', '¡Despacio, pe!', '¡Casi me matas!']), 1.6);
+          if (!a.sayT && Math.random() < .2) bubble(a, pick(['¡Uy!', '¡Ay, mamita!', 'Pasa, pasa…', '¡Despacio, pe!']), 1.4);
           break;
         }
       }
@@ -1426,8 +1431,8 @@ function updAI(a, dt) {
       else if (a.lane) { // walk around block perimeter
         const L = a.lane, tgt = L.pts[L.i]; const dx = tgt[0] - a.x, dz = tgt[1] - a.z, d = Math.hypot(dx, dz); if (d < .6) { L.i = (L.i + L.dir + L.pts.length) % L.pts.length; if (Math.random() < .15) a.pause = rnd(1.5, 5); } else { tx = dx / d; tz = dz / d; spd = a.speed; }
         if (a.pause > 0) { a.pause -= dt; spd = 0; }
-      } else { a.wT = (a.wT || 0) - dt; if (a.wT <= 0) { a.wT = rnd(3, 8); a.wd = Math.random() < .35 ? null : rnd(0, 6.28); } if (a.wd != null) { tx = Math.sin(a.wd); tz = Math.cos(a.wd); spd = a.speed; } }
-      if (dP < .95 && P.mv > .5 && !a.sayT) { bubble(a, pick(S.BUMP), 1.6); push(a, -dxp / dP, -dzp / dP, 2); }
+      } else { a.wT = (a.wT || 0) - dt; if (a.wT <= 0) { a.wT = rnd(3, 8); a.wd = Math.random() < .35 ? null : rnd(0, 6.28); } if (a.wd != null) { tx = Math.sin(a.wd); tz = Math.cos(a.wd); spd = a.speed; } if (a.pause > 0) { a.pause -= dt; spd = 0; } }
+      if (dP < .95 && P.mv > .5 && !P.bike && !a.sayT) { bubble(a, pick(S.BUMP), 1.6); push(a, -dxp / dP, -dzp / dP, 2); }
       else if (dP < 3 && !a.sayT && Math.random() < dt * .08) bubble(a, pick(S.CHAT[0]), 3.2);
     }
   }
@@ -1719,7 +1724,7 @@ function updPlayer(dt) {
     else P.y = lerp(P.y, gy, Math.min(1, dt * 18));
   }
   const sp = Math.hypot(P.vx, P.vz); P.mv = P.roll > 0 ? 0 : (P.air || P.vault) ? 1 : Math.min(1.3, sp / 2.2); P.run = sp > 3.6 && P.roll <= 0 ? 1 : 0;
-  if (P.roll <= 0 && !P.air && !P.vault) { if (gait(P, sp, dt)) S.sfx('step', P.run ? .95 : .6); }
+  if (P.roll <= 0 && !P.air && !P.vault) { if (gait(P, sp, dt)) { S.sfx('step', P.run ? .95 : .6); if (P.run && !inInterior(P.x, P.z)) FX.footDust(P.x, P.y, P.z, .8 + sp * .05); } }
   { const A = P.air || P.vault || P.roll > 0 ? 0 : Math.min(1, sp / 2.6) * (P.run ? .045 : .022); P.bobY = lerp(P.bobY || 0, (Math.abs(Math.cos(P.ph)) - .5) * A, Math.min(1, dt * 20)); }
   // face
   if (P.aim || P.guard || P.aimHold > 0) P.face += angDiff(P.face, camYaw) * Math.min(1, dt * 20);
@@ -1777,7 +1782,7 @@ function updCamera(dt) {
   { const CI = I || inInterior(camPos.x, camPos.z); if (CI) { const cw = CT.warp(camPos.x, camPos.z); if (camPos.y > cw + CI.H - .25) camPos.y = cw + CI.H - .25; } }
   camera.position.copy(camPos); camera.lookAt(camLook); AIM_CP.copy(camera.position); camera.getWorldDirection(AIM_CD);
   if (window.__camOv) { const o = window.__camOv; camera.position.set(P.x + o[0], P.y + o[1], P.z + o[2]); camera.lookAt(P.x, P.y + o[3], P.z); } window.__SKY.position.set(camPos.x, Math.min(camPos.y, 60) * .6, camPos.z); if (window.__CLOUDS) window.__CLOUDS.rotation.y += dt * .004; if (!inInterior(P.x, P.z)) { WIND.pts.visible = true; updWind(dt, camPos.x, camPos.y, camPos.z); } else WIND.pts.visible = false;
-  curFov = lerp(curFov, (P.aim ? 46 : P.bike ? 62 + Math.min(12, P.bike.v * .75) : P.run ? 68 : 62), Math.min(1, dt * 8)); camera.fov = curFov; camera.updateProjectionMatrix();
+  curFov = lerp(curFov, (P.aim ? 46 : P.bike ? 62 + Math.min(12, P.bike.v * .75) : P.run ? 68 : 62), Math.min(1, dt * 8)); camera.fov = curFov + fovKick; camera.updateProjectionMatrix();
 }
 
 /* ================= BICYCLES ================= */
@@ -1886,7 +1891,7 @@ function rideBike(dt) {
   else { if (gy > P.y + .08 && B.v > 3) shake(.04); P.y = lerp(P.y, gy, Math.min(1, dt * 22)); }
   B.y = P.y;
   // people in the way stumble aside
-  if (B.v > 2.5) for (const o of actors) { if (o === P || !o.alive || o.dead) continue; const d = Math.hypot(o.x - (B.x + fx * .5), o.z - (B.z + fz * .5)); if (d < .8 && B.v > 7.5 && o.kind !== 'boss') { const v = B.v; damage(o, 12 + v * 2, { dir: [fx, fz] }); if (o.alive && o.kind !== 'dog') knockDown(o, rnd(2.4, 3.4), fx, fz, v * .5, 2 + v * .12); B.v *= .6; shake(.2); S.sfx('hurt', .8); continue; } if (d < .75) { o.stag = .6; o.flee = 4; o.fx = B.x; o.fz = B.z; if (!o.sayT && !o.alien) bubble(o, pick(['¡Oye, cuidado!', '¡Mira por dónde vas!', '¡Ay, chibolo!']), 1.8); B.v *= .45; shake(.08); } }
+  if (B.v > 2.5) for (const o of actors) { if (o === P || !o.alive || o.dead) continue; const d = Math.hypot(o.x - (B.x + fx * .5), o.z - (B.z + fz * .5)); if (d < .8 && B.v > 7.5 && o.kind !== 'boss') { const v = B.v; damage(o, 12 + v * 2, { dir: [fx, fz] }); if (o.alive && o.kind !== 'dog') knockDown(o, rnd(2.4, 3.4), fx, fz, v * .5, 2 + v * .12); B.v *= .6; shake(.2); S.sfx('hurt', .8); continue; } if (d < .75) { o.stag = .6; o.flee = 4; o.fx = B.x; o.fz = B.z; if (!o.sayT && !o.alien && Math.random() < .5) { const [hx, hz] = fwd(o.face), theirFault = o.mv > .2 && (hx * (B.x - o.x) + hz * (B.z - o.z)) > 0; bubble(o, theirFault ? pick(['¡Ay, perdón, joven!', 'Disculpa, no te vi…', '¡Uy, perdón!']) : pick(['¡Oye, cuidado!', '¡Despacio, pe!']), 1.6); } B.v *= .45; shake(.08); } }
   // wheels and cranks
   B.roll += B.v * dt / .3;
   P.face = B.h; P.act = 'ride'; P.mv = 0; P.run = 0; P.vx = fx * B.v; P.vz = fz * B.v;
@@ -2053,7 +2058,7 @@ function loop() {
   const hum = S.getHum(), ac = S.actx(); if (hum && ac) { const d = Math.min(Math.hypot(P.x - spots.mono1.x, P.z - spots.mono1.z), step >= 4 ? Math.hypot(P.x - spots.mono2.x, P.z - spots.mono2.z) : 1e9); hum.gain.setTargetAtTime(clamp(.22 - d / 200, 0, .22), ac.currentTime, .3); }
   // fires
   for (const F of fireFX) { const d = Math.hypot(F.f.x - P.x, F.f.z - P.z); if (d > 160) continue; F.fl.forEach((s, i) => { const k = .8 + Math.sin(now * (9 + i * 3) + i) * .25 + Math.random() * .15; s.scale.set(1.6 * k, 2.4 * k, 1); s.position.y = (F.wy ??= CT.warp(F.f.x, F.f.z)) + 1.1 + Math.sin(now * 5 + i) * .15; }); F.sm.forEach(s => { s.userData.t = (s.userData.t + rdt * .12) % 1; const u = s.userData.t; s.position.set(F.f.x + Math.sin(u * 9 + s.id) * u * 2, (F.wy ?? 0) + 1.5 + u * 9, F.f.z + Math.cos(u * 7) * u * 1.5); s.scale.setScalar(1 + u * 5); s.material.opacity = (1 - u) * .45; }); if (Math.random() < rdt * 6) burst(F.f.x + rnd(-.5, .5), (F.wy ?? 0) + 1.2, F.f.z + rnd(-.5, .5), 1, 0xffa040, 1, 1.2, 1.5); }
-  updParts(dt); updFx(rdt); updLights(rdt);
+  updParts(dt); updFx(rdt); FX.updateFx(dt); fovKick = Math.max(0, fovKick - rdt * 18); updLights(rdt);
   // tv flicker
   if (casaInt.door) { const D = casaInt.door; if (D.open && Math.hypot(P.x - D.x, P.z - D.z) > 9) D.open = false; let near = D.open; if (!near) for (const a2 of actors) if (a2.path && !a2.dead && Math.hypot(a2.x - D.x, a2.z - D.z) < 2.4) { near = true; break; }
     if (!D.entered && P.x > casa.x0 && P.x < casa.x0 + 20 && P.z > casa.z0 + .6 && P.z < casa.z0 + 17) { D.entered = true; if (step === 0) setObj('Habla con tu madre (cocina, al fondo de la casa)', { x: mom.x, z: mom.z }); } const tg = near ? 1.5 : 0; const old = D.a; D.a += clamp(tg - D.a, -rdt * 2.6, rdt * 2.6); D.piv.rotation.y = -D.a; if (old < .05 && D.a >= .05) S.sfx('door'); }
@@ -2078,6 +2083,6 @@ $('start').onclick = () => { if (!window.__ammoSeeded) { window.__ammoSeeded = 1
 };
 P.y = groundY(P.x, P.z); for (const a of actors) a.y = groundY(a.x, a.z);
 window.__U = { ints, get curInt() { return curInt; }, get hold() { return [holdIt && holdIt.label, holdT, !!keys.KeyE]; }, collide, topAt, spawnCiv, damage, kickAttack, knockDown, launchPlayer, cars, clues, composer, bloom, GRADE, PAINT, frustum: c => new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), inter: (f, o) => { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld); return f.intersectsSphere(s); }, P, actors, spots, CT, setStep: s => step = s, get step() { return step; }, get state() { return state; }, enemy, say, talkProf, startBoss: () => { P.x = spots.mirador.x - 20; P.z = spots.mirador.z + 10; step = 4; }, camera, scene, renderer, clues, giveWep, fire, setYaw: (y, p) => { camYaw = y; camPitch = p ?? camPitch; }, keys, mouse };
-window.__U.giveWep = giveWep; window.__U.CT = CT; window.__U.keepers = () => [...keepers.values()].length; window.__U.dog = dogFriend; window.__U.keys = keys; window.__U.pickups = pickups; window.__U.P = P; window.__U.mom = mom;
+window.__U.giveWep = giveWep; window.__U.fire = fire; window.__U.FX = FX; window.__U.CT = CT; window.__U.keepers = () => [...keepers.values()].length; window.__U.dog = dogFriend; window.__U.keys = keys; window.__U.pickups = pickups; window.__U.P = P; window.__U.mom = mom;
 loop();
 $('loading').classList.add('hide');
