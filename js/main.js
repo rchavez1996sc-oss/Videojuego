@@ -670,6 +670,7 @@ function draw3D(a, dt, camPos) {
   play3(I, name, o); I.lastAct = a.act;
   // update cadence by distance; LOD swap
   const every = dist < 30 ? 1 : dist < 60 ? 2 : 4; I.acc = (I.acc || 0) + dt; I.tick = ((I.tick || 0) + 1) % every; if (I.tick === 0) { I.mixer.update(I.acc); I.acc = 0; }
+  if (I.skirt && dist < 40) { const k = Math.min(1, a.mv || 0), tgt = k * (a.run ? .16 : .08) + Math.sin((a.t || now) * (a.run ? 9 : 5.5)) * .025 * k; I.skirt.rotation.x += (tgt - I.skirt.rotation.x) * Math.min(1, dt * 6); I.skirt.rotation.z = Math.sin((a.t || now) * (a.run ? 4.5 : 2.75)) * .03 * k; }
   if (dist < 14 && a.mv > .05 && !a.bike && !a.air && !a.dead && a.alive && I.bones && I.bones.mixamorigLeftFoot) footFall(a, I, dist);
   const lod = dist > 26 ? 1 : 0; if (lod !== I.lod && I.far.length) { I.lod = lod; for (const m of I.near) m.visible = !lod; for (const m of I.far) m.visible = !!lod; if (I.hulls) for (const h of I.hulls) h.visible = !lod; }
   if (a.kind !== 'dog') setProp(I, a.bike ? null : W && W !== 'fists' ? W : null);
@@ -1780,8 +1781,8 @@ function updCamera(dt) {
   const base = new THREE.Vector3(P.x, P.y + height, P.z); const toPv = pv.clone().sub(base); const lpv = toPv.length(); toPv.normalize();
   let pvD = lpv; for (let t = .1; t < lpv; t += .1) { const q = base.clone().addScaledVector(toPv, t); if (solidAt(q.x, q.y, q.z)) { pvD = Math.max(0, t - .25); break; } }
   pv.copy(base).addScaledVector(toPv, pvD);
-  let dd = dist; for (let t = .2; t < dist; t += .12) { const q = pv.clone().addScaledVector(dir, -t); if (solidAt(q.x, q.y, q.z) || q.y < groundY(q.x, q.z) + .2) { dd = Math.max(.35, t - .3); break; } }
-  camDistNow = lerp(camDistNow, dd, Math.min(1, dt * (dd < camDistNow ? 30 : 5)));
+  let dd = dist; for (let t = .2; t < dist; t += .07) { const q = pv.clone().addScaledVector(dir, -t); if (solidAt(q.x, q.y, q.z) || q.y < groundY(q.x, q.z) + .2) { dd = Math.max(.35, t - .3); break; } }
+  camDistNow = dd < camDistNow ? dd : lerp(camDistNow, dd, Math.min(1, dt * 5)); // pull in at once (never a frame inside a wall), ease back out
   let tgt = pv.clone().addScaledVector(dir, -camDistNow); let look = pv.clone().addScaledVector(dir, 10);
   // dialogue camera
   if (state === 'dlg' && dlgCam) {
@@ -2041,7 +2042,7 @@ const _p = new THREE.Vector3();
 function project(x, y, z) { _p.set(x, y, z).project(camera); return { x: (_p.x * .5 + .5) * innerWidth, y: (-_p.y * .5 + .5) * innerHeight, vis: _p.z < 1 && _p.z > -1 }; }
 function updMarkers() {
   const om = $('objm');
-  if (objTarget && state === 'play') { const y = groundY(objTarget.x, objTarget.z) + 2.4; const p = project(objTarget.x, y, objTarget.z); const d = Math.hypot(objTarget.x - P.x, objTarget.z - P.z); let x = p.x, yy = p.y; if (!p.vis) { x = innerWidth - x; yy = innerHeight - 40; } x = clamp(x, 40, innerWidth - 40); yy = clamp(yy, 60, innerHeight - 120); om.style.transform = `translate(${x}px,${yy}px)`; om.querySelector('span').textContent = d < 10 ? '' : Math.round(d) + ' m'; om.style.display = d < 4 ? 'none' : 'block'; }
+  if (objTarget && state === 'play') { const y = groundY(objTarget.x, objTarget.z) + 2.4; const p = project(objTarget.x, y, objTarget.z); const d = Math.hypot(objTarget.x - P.x, objTarget.z - P.z); let x = p.x, yy = p.y; if (!p.vis) { x = innerWidth - x; yy = innerHeight - 40; } x = clamp(x, 40, innerWidth - 40); yy = clamp(yy, 60, innerHeight - 120); om.style.transform = `translate(${x}px,${yy}px)`; om.querySelector('span').textContent = d < 10 ? '' : Math.round(d) + ' m'; om.style.display = d < 4 ? 'none' : 'block'; om.style.opacity = P.aim || P.aimHold > 0 ? .25 : 1; }
   else om.style.display = 'none';
   for (const a of actors) { if (!a.bubble || a.bubble.style.display === 'none') continue; const d = Math.hypot(a.x - P.x, a.z - P.z); const p = project(a.x, a.y + 2.15, a.z); if (!p.vis || d > 25) { a.bubble.style.opacity = 0; continue; } a.bubble.style.opacity = clamp(1.4 - d / 18, 0, 1); a.bubble.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`; }
   if (bossA && bossA.alive && step === 5) $('bossb').style.width = (bossA.hp / bossA.maxhp * 100) + '%';

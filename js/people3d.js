@@ -23,7 +23,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
   const m = mat.clone(); geo.computeBoundingBox();
   if (m.map && !m.map.userData.mip) { m.map.userData.mip = 1; m.map.minFilter = THREE.LinearMipmapLinearFilter; m.map.generateMipmaps = true; m.map.needsUpdate = true; } const bb = bbox || geo.boundingBox;
   const C = c => new THREE.Color(c || '#777');
-  m.userData.u = { uMask: { value: mask || null }, uMode: { value: mask ? 1 : dark ? 2 : 0 }, uTop: { value: C(look?.topC) }, uBot: { value: C(look?.bot === 'pollera' || look?.bot === 'skirt' ? (look?.sock || '#2a2220') : look?.botC) },
+  m.userData.u = { uMask: { value: mask || null }, uMode: { value: mask ? 1 : dark ? 2 : 0 }, uTop: { value: C(look?.topC) }, uBot: { value: C(look?.bot === 'pollera' || look?.bot === 'skirt' ? (look?.sock || '#6e4c3c') : look?.botC) },
     uY: { value: new THREE.Vector4(bb.min.y, bb.max.y - bb.min.y, 0, 0) }, uTone: { value: look?.tone ?? .8 }, uShade: { value: 0 }, uDis: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uSkin: { value: C(look?.skin || '#b07a52') }, uSkinRef: { value: look?.skinRef || .3 }, uHair: { value: new THREE.Vector4() }, uHair2: { value: new THREE.Vector4() }, uHairC: { value: C(look?.hairC || '#17110d') }, uIsHair: { value: /hair/i.test(mat.name || '') ? 1 : 0 }, uFace: { value: new THREE.Vector4() }, uFace2: { value: new THREE.Vector4() }, uEyeC: { value: C(look?.eyeC || '#2a1810') } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.u);
@@ -56,6 +56,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
 { vec3 src = pow(diffuseColor.rgb, vec3(1./2.2)), h = p3hsv(src); float l = dot(src, vec3(.3, .59, .11));
         float cl = uMode > 1.5 ? (1. - smoothstep(.3, .45, h.z)) * (1. - smoothstep(.45, .6, h.y)) : uMode > .5 ? step(.32, P3MB) : 0.;
         cl *= step(vBY, .855) * step(.065, vBY);
+        if (uMode < 1.5) cl = max(cl, smoothstep(.07, .085, vBY) * (1. - smoothstep(.47, .5, vBY))); // legs always covered: trousers, or stockings under a skirt (no shorts in the cold sierra)
         vec3 tgt = vBY > .53 ? uTop : uBot;
         vec3 cloth = tgt * mix(1., clamp(.55 + l * 1.25, .45, 1.35), .08); // flat cel colour, as in hand-painted animation // nearly flat colour: folds come from the cel shadow, not the photo texture
         // Andean / mestizo skin: every model takes its look's warm brown tone, keeping the painted shading; dark parts (hair, brows) stay dark
@@ -105,7 +106,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
         float sw = .55 + .45 * sin(vWP.y * 11. - uT * 4.) * sin(vWP.x * 7. + uT * 2.3);
         gl_FragColor.rgb += uShade * vec3(.12, .9, .78) * pow(fr, 2.2) * (.6 + .8 * sw) * 1.6; }`);
   };
-  m.customProgramCacheKey = () => 'p3dress7';
+  m.customProgramCacheKey = () => 'p3dress8';
   m.envMapIntensity = .55;
   return m;
 }
@@ -122,10 +123,16 @@ function outfit(I, look, kind) {
   // pollera: wide, pleated skirt hanging from the waist (several layers read as volume)
   if (look.bot === 'pollera' || look.bot === 'skirt') {
     const pol = look.bot === 'pollera', g = new THREE.Group(), col = look.botC || '#2c5f8a';
-    const geo = new THREE.CylinderGeometry(pol ? .16 : .155, pol ? .4 : .28, pol ? .66 : .56, 28, 3, true); const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x), k = (.33 - y) / .66; const r = 1 + (pol ? .07 : .03) * Math.sin(a * 14) * k; p.setX(i, x * r); p.setZ(i, z * r); }
-    geo.computeVertexNormals(); const m = new THREE.Mesh(geo, gmat(col, { r: .95 })); m.position.y = pol ? -.28 : -.24; g.add(m);
-    if (pol) { const band = new THREE.Mesh(new THREE.CylinderGeometry(.395, .41, .05, 28, 1, true), gmat('#e8d080')); band.position.y = -.585; g.add(band); const band2 = new THREE.Mesh(new THREE.CylinderGeometry(.36, .372, .03, 28, 1, true), gmat(look.lliclla || '#c0392b')); band2.position.y = -.5; g.add(band2); }
+    // bell-shaped with soft gathered pleats that deepen toward the hem; a pollera reaches mid-calf
+    const L = pol ? .8 : .6, rT = pol ? .165 : .155, rB = pol ? .42 : .3;
+    const geo = new THREE.CylinderGeometry(rT, rB, L, 56, 8, true); const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x), k = (L / 2 - y) / L;
+      const bell = 1 + (pol ? .22 : .08) * Math.sin(k * Math.PI * .5) - (pol ? .12 : .04) * k, pleat = 1 + (pol ? .085 : .035) * k * (Math.sin(a * 16) * .75 + Math.sin(a * 7 + 1.3) * .25);
+      const r = bell * pleat * (1 - .04 * Math.max(0, Math.sin(a)) * k); p.setX(i, x * r); p.setZ(i, z * r); }
+    geo.computeVertexNormals(); const m = new THREE.Mesh(geo, gmat(col, { r: .95 })); m.position.y = -L / 2 + .06; g.add(m);
+    const hem = (y, r0, h, c) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r0, r0 * 1.02, h, 56, 1, true), gmat(c)); b.position.y = y; const bp = b.geometry.attributes.position; for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), z = bp.getZ(i), a = Math.atan2(z, x), q = 1 + .085 * (Math.sin(a * 16) * .75 + Math.sin(a * 7 + 1.3) * .25) * .98; bp.setX(i, x * q); bp.setZ(i, z * q); } b.geometry.computeVertexNormals(); g.add(b); };
+    if (pol) { const rk = k => rB * (1 + .22 * Math.sin(k * Math.PI * .5) - .12 * k); hem(-L + .1, rk(.95) + .004, .045, '#e8d080'); hem(-L + .2, rk(.83) + .004, .028, look.lliclla || '#c0392b'); }
+    m.userData.sway = 1;
     attach(B('Hips'), g, 0, .1, 0); I.skirt = g;
   }
   // lliclla (striped shawl) across the back, knotted at the chest
