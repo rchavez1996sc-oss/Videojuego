@@ -109,12 +109,12 @@ function mats(renderer) {
   M.wall = new THREE.MeshStandardMaterial({ map: at, emissiveMap: ae, emissive: 0xffffff, emissiveIntensity: .85, normalMap: an2, roughness: .92, side: THREE.DoubleSide });
   const T = (c, o = {}) => { const t = X.mkTex(c, { rep: true, aniso: an, ...o }); return t; };
   const std = (c, o = {}) => { const m = new THREE.MeshStandardMaterial({ map: T(c), roughness: o.r ?? .9, metalness: o.m ?? 0, side: THREE.DoubleSide }); if (o.nm) { m.normalMap = T(X.normalMap(c, o.nm), { srgb: false }); } if (o.color) m.color.set(o.color); return m; };
-  M.tile = std(X.roofTiles(), { nm: 2.5, r: .8 }); M.cal = std(X.calamina(), { nm: 2, r: .5, m: .4 }); M.flat = std(X.concrete('#7d7a73'), { nm: 1.5 });
-  M.bal = std(X.balcon(), { nm: 1.5, r: .8 }); M.wood = std(X.wood('#4a2e1a'), { nm: 1 });
+  M.tile = std((X.roofTiles(), X.pTiles()), { nm: 1.2, r: .8 }); M.cal = std(X.calamina(), { nm: 2, r: .5, m: .4 }); M.flat = std(X.concrete('#7d7a73'), { nm: 1.5 });
+  M.bal = std(X.balcon(), { nm: 1.5, r: .8 }); M.wood = std((X.wood('#4a2e1a'), X.pWood('#5a3a24')), { nm: .6 });
   M.rebar = new THREE.MeshStandardMaterial({ color: 0x6a3a22, roughness: .7, metalness: .5 });
-  const cob = X.cobble(), asp = X.asphalt(), ver = X.vereda();
-  M.cob = std(cob, { nm: 3, r: .45 }); M.asp = std(asp, { nm: 1.2, r: .5 }); M.ver = std(ver, { nm: 1, r: .7 }); M.laja = std(X.laja(), { nm: 2, r: .5 });
-  M.dirt = std(X.dirt(), { nm: 1.5, r: .95 }); M.grass = std(X.grass(), { nm: 1, r: .95 }); M.stone = std(X.stoneBlocks(), { nm: 2.5, r: .85 });
+  const cob = (X.cobble(), X.pCobble()), asp = X.asphalt(), ver = (X.vereda(), X.pFlags()); // old generators still run: they advance the shared random sequence the street grid depends on
+  M.cob = std(cob, { nm: 1.4, r: .6 }); M.asp = std(asp, { nm: 1.2, r: .5 }); M.ver = std(ver, { nm: .6, r: .8 }); M.laja = std(X.laja(), { nm: 2, r: .5 });
+  M.dirt = std((X.dirt(), X.pDirt()), { nm: .8, r: .95 }); M.grass = std((X.grass(), X.pGrass()), { nm: .6, r: .95 }); M.stone = std((X.stoneBlocks(), X.pAshlar()), { nm: 1, r: .85 });
   M.conc = std(X.concrete('#9a958b'), { nm: 1.2 }); M.white = std(X.concrete('#d8d2c4'), { nm: 1 });
   // Cusco centre: painted Inca andesite base, flagstone + river-cobble streets, open balconies with turned balusters
   M.inca = std(X.incaWall(), { nm: 1.6, r: .92 }); M.lawn = std(X.lawn(), { nm: .8, r: .95 }); M.cus = std(X.cuscoStreet(), { nm: 1.2, r: .75 });
@@ -122,7 +122,7 @@ function mats(renderer) {
     ['#3f7f5a', '#3a5cb4', '#8f5430'].forEach((col, k) => { const t = X.cv(256, 128), tg = t.getContext('2d'); tg.drawImage(src, 0, 0); tg.globalCompositeOperation = 'multiply'; tg.fillStyle = col; tg.fillRect(0, 0, 256, 128); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(src, 0, 0); g.drawImage(t, 0, k * 128); });
     const bt = T(c); M.rail = new THREE.MeshStandardMaterial({ map: bt, alphaTest: .5, roughness: .75, side: THREE.DoubleSide }); }
   M.water = new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: .08, metalness: .6 });
-  M.terrain = new THREE.MeshStandardMaterial({ map: T(X.grass()), vertexColors: true, roughness: .95 });
+  M.terrain = new THREE.MeshStandardMaterial({ map: T((X.grass(), X.pGrass())), vertexColors: true, roughness: .95 });
   M.dark = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: .6, metalness: .3 });
   M.lampHead = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xffc070, emissiveIntensity: 3 });
   M.tank = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: .5 });

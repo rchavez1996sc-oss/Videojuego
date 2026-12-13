@@ -604,3 +604,64 @@ export function lawn(seed = 5) {
   for (let i = 0; i < 2600; i++) { const x = Rn() * n, y = Rn() * n, l = 3 + Rn() * 5; g.strokeStyle = pk2(Rn, ['#6fa64a', '#46803a', '#86b45a', '#548c3c', '#38703a']); g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Rn() - .5) * 3, y - l); g.stroke(); }
   return c;
 }
+
+/* ---------------- PAINTED SET (animation-background look: flat tones, lit edge, cool coloured shadow, no photo grain) ---------------- */
+const wrapDraw = (n, f) => { for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) f(ox, oy); };
+// barrel (Spanish) tiles in rows: terracotta in three values, cool violet shadow in the channels, sun-bleached crowns, a little moss
+export function pTiles(seed = 21) {
+  // bigger courses so they survive the painted (flattened) mip: each row is a band of rounded tiles over a deep violet-brown shadow line
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed); g.fillStyle = '#6e3f44'; g.fillRect(0, 0, n, n);
+  const rowH = 43, colW = 32;
+  for (let r = 0; r < Math.ceil(n / rowH) + 1; r++) for (let k = -1; k < n / colW + 1; k++) {
+    const x = k * colW + (r % 2) * colW / 2, y = r * rowH * (n / (rowH * Math.round(n / rowH))), base = pk2(Rn, ['#b8684a', '#ae5f44', '#c0724f', '#a85a42', '#b46a4c', '#9f5a46']);
+    wrapDraw(n, (ox, oy) => { const X0 = x + ox, Y0 = y + oy;
+      g.fillStyle = base; g.beginPath(); g.moveTo(X0 + 2, Y0 + rowH); g.lineTo(X0 + 2, Y0 + 9); g.quadraticCurveTo(X0 + colW / 2, Y0 - 3, X0 + colW - 2, Y0 + 9); g.lineTo(X0 + colW - 2, Y0 + rowH); g.fill();
+      g.fillStyle = 'rgba(255,224,178,.38)'; g.fillRect(X0 + colW * .3, Y0 + 7, colW * .24, rowH - 12);
+      g.fillStyle = 'rgba(90,46,64,.35)'; g.fillRect(X0 + colW - 8, Y0 + 10, 6, rowH - 12);
+      if (Rn() < .06) { g.fillStyle = 'rgba(112,128,72,.6)'; g.beginPath(); g.ellipse(X0 + colW / 2, Y0 + rowH - 8, 8, 5, 0, 0, 7); g.fill(); } });
+  }
+  for (let r = 0; r <= Math.round(n / rowH); r++) { const y = Math.round(r * n / Math.round(n / rowH)); g.fillStyle = 'rgba(64,34,46,.75)'; g.fillRect(0, y - 3, n, 6); } // the shadow under each course
+  return c;
+}
+// river cobbles: rounded stones in two values each, warm joints
+export function pCobble(seed = 23) {
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed); g.fillStyle = '#6d6259'; g.fillRect(0, 0, n, n);
+  for (let y = 0; y < n; y += 14) for (let x = (y / 14 % 2) * 8; x < n; x += 16) { const cx = x + (Rn() - .5) * 4, cy = y + (Rn() - .5) * 4, rx = 6 + Rn() * 2, ry = 5 + Rn() * 1.5, b = pk2(Rn, ['#a39684', '#998b7a', '#ad9f8b', '#8f8473', '#b2a58f']), a = (Rn() - .5) * .8;
+    wrapDraw(n, (ox, oy) => { g.fillStyle = '#7d7182'; g.beginPath(); g.ellipse(cx + ox + .8, cy + oy + 1.2, rx, ry, a, 0, 7); g.fill(); g.fillStyle = b; g.beginPath(); g.ellipse(cx + ox, cy + oy, rx, ry, a, 0, 7); g.fill(); g.fillStyle = 'rgba(255,246,222,.3)'; g.beginPath(); g.ellipse(cx + ox - 1.5, cy + oy - 1.6, rx * .5, ry * .4, a, 0, 7); g.fill(); }); }
+  return c;
+}
+// cut-stone courses (cathedral, portada, columns): rosy andesite blocks, lit top edge, violet-grey bottom edge
+export function pAshlar(seed = 29) {
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed); g.fillStyle = '#6e5e5c'; g.fillRect(0, 0, n, n);
+  for (let y = 0, r = 0; y < n; y += 32, r++) for (let x = -(r % 2) * 30; x < n; x += 60) { const b = pk2(Rn, ['#a88f80', '#b19886', '#9c8676', '#b8a08c', '#a48a7c']);
+    g.fillStyle = b; g.fillRect(x + 1.5, y + 1.5, 57, 29); g.fillStyle = 'rgba(255,240,215,.28)'; g.fillRect(x + 1.5, y + 1.5, 57, 3); g.fillStyle = 'rgba(80,66,96,.25)'; g.fillRect(x + 1.5, y + 26, 57, 4.5);
+    if (Rn() < .3) { g.fillStyle = 'rgba(80,66,70,.12)'; g.beginPath(); g.ellipse(x + 10 + Rn() * 40, y + 8 + Rn() * 14, 8 + Rn() * 10, 4 + Rn() * 4, 0, 0, 7); g.fill(); } }
+  return c;
+}
+// sidewalk flags: large pale stones, gently varied, thin warm joints
+export function pFlags(seed = 31) {
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed); g.fillStyle = '#7d756c'; g.fillRect(0, 0, n, n);
+  for (let y = 0, r = 0; y < n; y += 64, r++) for (let x = -(r % 2) * 40; x < n; x += 80) { g.fillStyle = pk2(Rn, ['#b6ad9e', '#aea596', '#bdb4a4', '#a99f90']); g.fillRect(x + 1.5, y + 1.5, 77, 61); g.fillStyle = 'rgba(255,248,232,.22)'; g.fillRect(x + 1.5, y + 1.5, 77, 3); g.fillStyle = 'rgba(90,80,100,.16)'; g.fillRect(x + 1.5, y + 58, 77, 4.5); }
+  return c;
+}
+// highland grass: olive-to-fresh greens in soft patches with a few brushed tufts (no noise)
+export function pGrass(seed = 37) {
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed); g.fillStyle = '#6f8a46'; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 34; i++) { const x = Rn() * n, y = Rn() * n, r = 18 + Rn() * 46, col = pk2(Rn, ['rgba(140,160,80,.4)', 'rgba(84,118,60,.4)', 'rgba(160,150,84,.3)', 'rgba(96,132,66,.35)']), rot = Rn() * 3; wrapDraw(n, (ox, oy) => { g.fillStyle = col; g.beginPath(); g.ellipse(x + ox, y + oy, r, r * .6, rot, 0, 7); g.fill(); }); }
+  for (let i = 0; i < 700; i++) { const x = Rn() * n, y = Rn() * n, l = 4 + Rn() * 6; g.strokeStyle = pk2(Rn, ['#8ea85a', '#5f8244', '#a4b46a', '#4f7040']); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 1, y - l * .6, x + (Rn() - .5) * 4, y - l); g.stroke(); }
+  return c;
+}
+// earth path: warm ochre, a few flat pebbles
+export function pDirt(seed = 41) {
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed); g.fillStyle = '#8f7556'; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 26; i++) { const x = Rn() * n, y = Rn() * n, r = 16 + Rn() * 40, col = Rn() < .5 ? 'rgba(170,140,100,.35)' : 'rgba(110,88,74,.3)', rot = Rn() * 3; wrapDraw(n, (ox, oy) => { g.fillStyle = col; g.beginPath(); g.ellipse(x + ox, y + oy, r, r * .6, rot, 0, 7); g.fill(); }); }
+  for (let i = 0; i < 120; i++) { const x = Rn() * n, y = Rn() * n, r = 1.5 + Rn() * 3; g.fillStyle = '#7a6658'; g.beginPath(); g.ellipse(x + .6, y + .8, r, r * .7, 0, 0, 7); g.fill(); g.fillStyle = pk2(Rn, ['#b8a284', '#a89276', '#c4ae90']); g.beginPath(); g.ellipse(x, y, r, r * .7, 0, 0, 7); g.fill(); }
+  return c;
+}
+// painted planks: two values per board, a dark seam, a lit edge
+export function pWood(base = '#6a4428', seed = 43) {
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed);
+  for (let y = 0; y < n; y += 32) { g.fillStyle = sh(base, (Rn() - .5) * .25); g.fillRect(0, y, n, 32); g.fillStyle = 'rgba(255,230,190,.14)'; g.fillRect(0, y + 2, n, 3); g.fillStyle = 'rgba(50,30,36,.5)'; g.fillRect(0, y + 29, n, 3);
+    for (let k = 0; k < 3; k++) { g.strokeStyle = 'rgba(60,36,30,.18)'; g.lineWidth = 1.5; const yy = y + 8 + Rn() * 16; g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(n * .3, yy + (Rn() - .5) * 5, n * .7, yy + (Rn() - .5) * 5, n, yy); g.stroke(); } }
+  return c;
+}

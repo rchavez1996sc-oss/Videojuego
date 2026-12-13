@@ -57,6 +57,8 @@ export function triplanar(mat, S, o = {}) {
 }
 
 export function upgradeMaterials(M, renderer) {
+  // painted look: the photo sets are off by default (they read as photographs, not painted backgrounds); ?pbr turns them back on to compare
+  if (!/[?&]pbr\b/.test(location.search)) return Promise.resolve({});
   const loader = new THREE.TextureLoader(), an = Math.min(8, renderer.capabilities.getMaxAnisotropy()), S = {};
   return Promise.all(Object.entries(SETS).map(([k, id]) => loadSet(loader, id, an).then(s => { S[k] = s; }))).then(() => {
     const W = (m) => { m.color && m.color.set(0xffffff); };
