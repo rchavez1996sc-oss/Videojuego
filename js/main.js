@@ -637,6 +637,16 @@ function aimIK(I, a) { I.root.updateWorldMatrix(true, true); const B = I.bones;
   const lh = B.mixamorigLeftHand; boneAimY(lh, d);
   if (a.aimKick) a.aimKick = Math.max(0, a.aimKick - .06); }
 const GROUND_J = [['Hips', .1], ['Spine1', .1], ['Spine2', .1], ['Head', .09], ['Neck', .06], ['LeftShoulder', .06], ['RightShoulder', .06], ['LeftArm', .05], ['RightArm', .05], ['LeftForeArm', .04], ['RightForeArm', .04], ['LeftHand', .03], ['RightHand', .03], ['LeftUpLeg', .08], ['RightUpLeg', .08], ['LeftLeg', .05], ['RightLeg', .05], ['LeftFoot', .04], ['RightFoot', .04]], _gj = new THREE.Vector3();
+const _fv = new THREE.Vector3();
+// footsteps from the animation itself: a foot that comes down (low and almost still) plays one step, so sound and dust match the feet
+function footFall(a, I, dist) {
+  const fd = a._fd || (a._fd = [true, true]), by = I.root.position.y;
+  ['mixamorigLeftFoot', 'mixamorigRightFoot'].forEach((n, i) => {
+    I.bones[n].getWorldPosition(_fv); const h = _fv.y - by; a._fmin = Math.min(h, (a._fmin ?? h) + .0004); const down = h < a._fmin + (fd[i] ? .055 : .022);
+    if (down && !fd[i]) { const inn = inInterior(a.x, a.z), v = a === P ? (a.run ? 1 : .75) : .45 * (1 - dist / 14);
+      if (v > .04) S.sfx(inn ? 'stepin' : 'step', v); if (!inn && (a.run || a === P && Math.hypot(P.vx, P.vz) > 3.2) && dist < 25) FX.footDust(_fv.x, a.y, _fv.z, .7); }
+    fd[i] = down; });
+}
 function draw3D(a, dt, camPos) {
   if (!a.m3) { a.m3 = a.kind === 'dog' ? makeDog() : makePerson(kindFor(a), a.look); a.m3.fem = /civ_[ab]/.test(kindFor(a)) && a.kind !== 'dog'; scene.add(a.m3.root); if (a.kind === 'dog') a.m3.root.scale.setScalar(1.05); }
   if (!a.yInit) { a.yInit = 1; if (!a.y) a.y = groundY(a.x, a.z); }
@@ -655,11 +665,12 @@ function draw3D(a, dt, camPos) {
   else if (a.act === 'hurt' || a.act === 'stag' || a.stag > 0) { name = a.hitHead ? 'u_Hit_Head' : 'u_Hit_Chest'; o.once = 1; o.restart = I.lastAct !== a.act; o.ts = 1.5; }
   else if (a.act === 'cover') name = 'terrified';
   else if (a.act === 'aim' && gun) { if (a.shotId !== I.shotSeen) { I.shotSeen = a.shotId; name = 'p_shoot'; o.once = 1; o.restart = 1; o.ts = 1.6; o.fade = .05; } else if (I.curName === 'p_shoot' && I.cur && I.cur.isRunning()) name = 'p_shoot'; else name = sp > .6 ? 'p_walk' : 'p_idle'; if (name === 'p_walk') o.ts = clamp(sp / D3.p_walk, .6, 1.8); }
-  else if (sp > .3 && a.mv > .05) { const run = a.run || sp > 2.4; name = a === P ? (sp > 5.2 ? (gun ? 'p_run' : 'u_Sprint_Loop') : run ? (gun ? 'p_run' : 'u_Jog_Fwd_Loop') : 'm_walk') : I.fem ? (run ? 'f_run' : 'f_walk') : (run ? 'm_run' : 'm_walk'); if (!P3.clips.has(name)) name = run ? 'civ_run' : 'civ_walk'; const ns = (P3.spd && P3.spd[name] > .4 && P3.spd[name] < 9) ? P3.spd[name] : (D3[name] || 1.3); o.ts = /walk/.test(name) ? clamp(.55 + .55 * sp / ns, 1, 1.5) : clamp(sp / ns, .85, 1.6); } // walking: a brisk natural cadence (~2 steps/s) at any speed, shorter steps when slow
+  else if (sp > .3 && a.mv > .05) { const run = a === P ? sp > 3.2 : (a.run || sp > 2.4); name = a === P ? (sp > 5.2 ? (gun ? 'p_run' : 'u_Sprint_Loop') : run ? (gun ? 'p_run' : 'u_Jog_Fwd_Loop') : 'm_walk') : I.fem ? (run ? 'f_run' : 'f_walk') : (run ? 'm_run' : 'm_walk'); if (!P3.clips.has(name)) name = run ? 'civ_run' : 'civ_walk'; const ns = (P3.spd && P3.spd[name] > .4 && P3.spd[name] < 9) ? P3.spd[name] : (D3[name] || 1.3); o.ts = /walk/.test(name) ? clamp(.55 + .55 * sp / ns, 1, 1.5) : clamp(sp / ns, .85, 1.6); } // walking: a brisk natural cadence (~2 steps/s) at any speed, shorter steps when slow
   else name = a.sayT > 0 && a !== P ? 'talk' : a === P || a.hostile ? (gun && a.aimHold > 0 ? 'p_idle' : 'u_Idle_Loop') : I.fem ? 'f_idle' : 'civ_idle';
   play3(I, name, o); I.lastAct = a.act;
   // update cadence by distance; LOD swap
   const every = dist < 30 ? 1 : dist < 60 ? 2 : 4; I.acc = (I.acc || 0) + dt; I.tick = ((I.tick || 0) + 1) % every; if (I.tick === 0) { I.mixer.update(I.acc); I.acc = 0; }
+  if (dist < 14 && a.mv > .05 && !a.bike && !a.air && !a.dead && a.alive && I.bones && I.bones.mixamorigLeftFoot) footFall(a, I, dist);
   const lod = dist > 26 ? 1 : 0; if (lod !== I.lod && I.far.length) { I.lod = lod; for (const m of I.near) m.visible = !lod; for (const m of I.far) m.visible = !!lod; if (I.hulls) for (const h of I.hulls) h.visible = !lod; }
   if (a.kind !== 'dog') setProp(I, a.bike ? null : W && W !== 'fists' ? W : null);
   I.root.position.set(a.x, y, a.z); I.root.rotation.set(0, yaw, 0);
@@ -678,7 +689,7 @@ function draw3D(a, dt, camPos) {
   if (a.kind !== 'dog') {
     const tsh = a.alien && a.rev ? 1 : 0; I.shade = (I.shade || 0) + (tsh - (I.shade || 0)) * Math.min(1, dt * 3);
     const dis = a.dissolve != null ? clamp(1 - a.dissolve / 1.2, 0, 1) : 0, sh = I.shade;
-    for (const m of I.mats) { const u = m.userData.u; if (u) { u.uShade.value = sh; u.uDis.value = dis; u.uT.value = a.t || now; } }
+    for (const m of I.mats) { const u = m.userData.u; if (u) { u.uShade.value = sh; u.uDis.value = dis; u.uT.value = a.t || now; u.uFlash.value = Math.max(0, a.flashT || 0) * 5.5; } }
     I.root.scale.set(1 - .05 * sh, 1 + .07 * sh, 1 - .05 * sh);
     if (I.eyes) I.eyes.visible = sh > .5 && dis < .5;
     if (I.gear) for (const g of I.gear) if (g.userData.hadVis === undefined) g.userData.hadVis = g.visible;
@@ -1114,13 +1125,14 @@ function fire() {
   if (id !== 'rev') FX.casing(mz.x - fx * .3, mz.y - .05, mz.z - fz * .3, fz, -fx, fx, fz);
   P.bloom = Math.min(1, P.bloom + .35); camPitch -= w.recoil; camYaw += rnd(-.012, .012);
   alertShots(P.x, P.z);
-  if (best) { const a = best.a, head = best.hy > 1.5 && a.kind !== 'dog'; damage(a, w.dmg * (head ? 2.6 : 1), { dir: [d.x, d.z], kb: 2.5, head, gun: true }); if (head) stats.heads++; burst(hp.x, hp.y, hp.z, 14, a.alien ? 0x46f0d2 : 0x8a1010, 3, .5); }
+  if (best) { const a = best.a, head = best.hy > 1.5 && a.kind !== 'dog'; damage(a, w.dmg * (head ? 2.6 : 1), { dir: [d.x, d.z], kb: 2.5, head, gun: true }); S.sfx(a.alien && a.rev ? 'hitalien' : 'hitflesh', head ? 1.2 : .9); if (head) stats.heads++; burst(hp.x, hp.y, hp.z, 14, a.alien ? 0x46f0d2 : 0x8a1010, 3, .5); }
   else if (bt < 159) { const onG = hp.y - groundY(hp.x, hp.z) < .18, car = !onG && cars.some(c => Math.hypot(c.x - hp.x, c.z - hp.z) < 2.6), kind = onG ? 'ground' : car ? 'metal' : 'wall';
-    FX.impact(hp.x, hp.y, hp.z, d.x, d.y, d.z, kind); if (kind === 'metal') { burst(hp.x, hp.y, hp.z, 16, 0xffe0a0, 5, .25); S.sfx('block'); } else burst(hp.x, hp.y, hp.z, 6, 0xfff0d0, 3, .18); }
+    FX.impact(hp.x, hp.y, hp.z, d.x, d.y, d.z, kind); const dv = Math.min(1, 14 / (bt + 4)); if (kind === 'metal') { burst(hp.x, hp.y, hp.z, 16, 0xffe0a0, 5, .25); S.sfx('ricochet', dv); } else { burst(hp.x, hp.y, hp.z, 6, 0xfff0d0, 3, .18); S.sfx('thud', dv * (kind === 'ground' ? .7 : 1)); if (Math.random() < .25) S.sfx('ricochet', dv * .5); } }
 }
 function damage(a, dmg, o = {}) {
   if (!a.alive) return;
   if (a === P) { playerHurt(dmg, o); return; }
+  a.flashT = .12;
   if (a.kind === 'boss' && o.exec) dmg = 220;
   a.hpMax = a.hpMax || Math.max(1, a.hp); a.lastHitT = now; const hpBefore = a.hp;
   a.hp -= dmg; a.hitFlash = 1; a.hurtT = .35; a.act = 'hurt';
@@ -1695,7 +1707,7 @@ function updPlayer(dt) {
   if (state === 'play' && P.stun <= 0) { if (keys.KeyW || keys.ArrowUp) { mx += fx; mz += fz; } if (keys.KeyS || keys.ArrowDown) { mx -= fx; mz -= fz; } if (keys.KeyA) { mx += fz; mz -= fx; } if (keys.KeyD) { mx -= fz; mz += fx; } }
   const ml = Math.hypot(mx, mz); if (ml > 0) { mx /= ml; mz /= ml; P.moveYaw = Math.atan2(mx, mz); }
   const sprint = keys.ShiftLeft || keys.ShiftRight;
-  let spd = P.aim ? 2.0 : P.guard ? 1.6 : sprint ? (P.stam > 1 && !P.winded ? 6.8 : 4.4) : 2.6;
+  let spd = P.aim ? 2.0 : P.guard ? 1.6 : sprint ? (P.stam > 1 && !P.winded ? 6.8 : 4.4) : 1.85;
   if (P.act === 'atk' || P.act === 'kick') spd *= .25;
   if (sprint && ml > 0 && !P.aim && !P.guard && !P.winded) P.stam -= dt * 9; else P.stam = Math.min(100, P.stam + dt * (P.guard ? 8 : sprint ? 10 : 22));
   if (P.stam <= 1) P.winded = true; else if (P.stam > 30) P.winded = false;
@@ -1729,7 +1741,7 @@ function updPlayer(dt) {
     else P.y = lerp(P.y, gy, Math.min(1, dt * 18));
   }
   const sp = Math.hypot(P.vx, P.vz); P.mv = P.roll > 0 ? 0 : (P.air || P.vault) ? 1 : Math.min(1.3, sp / 2.2); P.run = sp > 3.6 && P.roll <= 0 ? 1 : 0;
-  if (P.roll <= 0 && !P.air && !P.vault) { if (gait(P, sp, dt)) { S.sfx('step', P.run ? .95 : .6); if (P.run && !inInterior(P.x, P.z)) FX.footDust(P.x, P.y, P.z, .8 + sp * .05); } }
+  if (P.roll <= 0 && !P.air && !P.vault) { if (gait(P, sp, dt) && !P.m3) S.sfx('step', P.run ? .95 : .6); }
   { const A = P.air || P.vault || P.roll > 0 ? 0 : Math.min(1, sp / 2.6) * (P.run ? .045 : .022); P.bobY = lerp(P.bobY || 0, (Math.abs(Math.cos(P.ph)) - .5) * A, Math.min(1, dt * 20)); }
   // face
   if (P.aim || P.guard || P.aimHold > 0) P.face += angDiff(P.face, camYaw) * Math.min(1, dt * 20);
@@ -2049,7 +2061,7 @@ function loop() {
   if (playing) {
     if (state === 'play') updPlayer(dt); else { P.mv = 0; P.act = 'idle'; P.vx = P.vz = 0; }
     tokens = actors.filter(a => a.token && a.alive).length;
-    for (let i = actors.length - 1; i >= 0; i--) { const a = actors[i]; if (a === P) continue; if (a.gone) { removeActor(a); continue; } if (state === 'dlg' && a.hostile) { a.t += dt; continue; } updAI(a, dt); }
+    for (let i = actors.length - 1; i >= 0; i--) { const a = actors[i]; if (a.flashT > 0) a.flashT -= rdt; if (a === P) continue; if (a.gone) { removeActor(a); continue; } if (state === 'dlg' && a.hostile) { a.t += dt; continue; } updAI(a, dt); }
     separateActors(dt); population(dt); updCars(dt); updOrbs(dt); updBolts(dt);
     if (state === 'play') findInt(); else $('prompt').classList.add('hide');
     updHold(rdt); updCombatFx(rdt);

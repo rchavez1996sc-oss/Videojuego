@@ -74,7 +74,12 @@ export function sfx(n,vol=1,pan=0){if(!AC)return;const _MG=MG;if(vol!==1||pan){c
  case'whoosh':nz(.22,.3,'bandpass',600,2200);break;
  case'heavy':nz(.3,.4,'bandpass',300,1400);break;
  case'punch':osc('sine',120,50,.12,.4);nz(.06,.3,'lowpass',900);break;
- case'step':nz(.05,.05,'lowpass',700);break;
+ case'step':{const v=.8+Math.random()*.4;nz(.07,.3*v,'lowpass',950*v,240);osc('sine',105*v,55,.07,.16*v);nz(.035,.09,'bandpass',2300*v,1500,.028);break}
+ case'stepin':{const v=.85+Math.random()*.3;nz(.06,.28*v,'lowpass',650*v,200);osc('sine',140*v,80,.06,.14);break}
+ case'hitflesh':nz(.09,.5,'lowpass',2000,260);osc('sine',150,55,.11,.45);nz(.04,.2,'highpass',3000,0,.01);break;
+ case'hitalien':osc('sine',780,190,.22,.22);osc('triangle',1560,600,.12,.08);nz(.12,.3,'highpass',2600,900);break;
+ case'thud':nz(.12,.45,'lowpass',1100,180);nz(.05,.22,'highpass',3500,1200);osc('sine',90,45,.08,.2);break;
+ case'ricochet':nz(.03,.35,'bandpass',3500,2400);osc('sine',2600+Math.random()*1200,700+Math.random()*400,.28,.07,.02);break;
  case'roll':nz(.3,.18,'lowpass',500,200);break;
  case'tele':osc('sine',900,1400,.12,.07);break;
  case'telered':osc('sawtooth',300,180,.3,.1);break;

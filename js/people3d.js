@@ -24,14 +24,14 @@ function dress(mat, mask, look, geo, dark, bbox) {
   if (m.map && !m.map.userData.mip) { m.map.userData.mip = 1; m.map.minFilter = THREE.LinearMipmapLinearFilter; m.map.generateMipmaps = true; m.map.needsUpdate = true; } const bb = bbox || geo.boundingBox;
   const C = c => new THREE.Color(c || '#777');
   m.userData.u = { uMask: { value: mask || null }, uMode: { value: mask ? 1 : dark ? 2 : 0 }, uTop: { value: C(look?.topC) }, uBot: { value: C(look?.bot === 'pollera' || look?.bot === 'skirt' ? (look?.sock || '#2a2220') : look?.botC) },
-    uY: { value: new THREE.Vector4(bb.min.y, bb.max.y - bb.min.y, 0, 0) }, uTone: { value: look?.tone ?? .8 }, uShade: { value: 0 }, uDis: { value: 0 }, uT: { value: 0 }, uSkin: { value: C(look?.skin || '#b07a52') }, uSkinRef: { value: look?.skinRef || .3 }, uHair: { value: new THREE.Vector4() }, uHair2: { value: new THREE.Vector4() }, uHairC: { value: C(look?.hairC || '#17110d') }, uIsHair: { value: /hair/i.test(mat.name || '') ? 1 : 0 }, uFace: { value: new THREE.Vector4() }, uFace2: { value: new THREE.Vector4() }, uEyeC: { value: C(look?.eyeC || '#2a1810') } };
+    uY: { value: new THREE.Vector4(bb.min.y, bb.max.y - bb.min.y, 0, 0) }, uTone: { value: look?.tone ?? .8 }, uShade: { value: 0 }, uDis: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uSkin: { value: C(look?.skin || '#b07a52') }, uSkinRef: { value: look?.skinRef || .3 }, uHair: { value: new THREE.Vector4() }, uHair2: { value: new THREE.Vector4() }, uHairC: { value: C(look?.hairC || '#17110d') }, uIsHair: { value: /hair/i.test(mat.name || '') ? 1 : 0 }, uFace: { value: new THREE.Vector4() }, uFace2: { value: new THREE.Vector4() }, uEyeC: { value: C(look?.eyeC || '#2a1810') } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBY; varying vec3 vWP; varying vec3 vHP; uniform vec4 uY; uniform float uShade, uT;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBY = (position.y - uY.x) / uY.y; vHP = position;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vBY; varying vec3 vWP; varying vec3 vHP; uniform vec4 uHair, uHair2; uniform vec3 uHairC; uniform float uIsHair; uniform vec4 uFace, uFace2; uniform vec3 uEyeC; uniform sampler2D uMask; uniform float uMode, uTone, uShade, uDis, uT; uniform vec3 uTop, uBot, uSkin; uniform float uSkinRef;
+      varying float vBY; varying vec3 vWP; varying vec3 vHP; uniform vec4 uHair, uHair2; uniform vec3 uHairC; uniform float uIsHair; uniform vec4 uFace, uFace2; uniform vec3 uEyeC; uniform sampler2D uMask; uniform float uMode, uTone, uShade, uDis, uT, uFlash; uniform vec3 uTop, uBot, uSkin; uniform float uSkinRef;
       float p3h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float p3n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
         return mix(mix(mix(p3h(i), p3h(i+vec3(1,0,0)), f.x), mix(p3h(i+vec3(0,1,0)), p3h(i+vec3(1,1,0)), f.x), f.y),
@@ -98,13 +98,14 @@ function dress(mat, mask, look, geo, dark, bbox) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float hd = smoothstep(.83, .87, vBY); if (hd > 0.) { vec3 fn = nonPerturbedNormal * .5 + vec3(0., 0., .5); fn = fn / max(length(fn), .05); normal = normalize(mix(normal, fn, hd * .4) + vec3(0., 0., 1e-3)); } }`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      if (uFlash > .001) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .96, .9), uFlash);
       if (uDis > 0.) { float n = p3n(vWP * 9.) * .75 + p3n(vWP * 23.) * .25; float k = uDis * 1.15 - (vWP.y - floor(vWP.y)) * .0;
         if (n < k) discard; gl_FragColor.rgb += vec3(.3, 1., .85) * 3. * (1. - smoothstep(0., .07, n - k)); }
       if (uShade > .001) { float fr = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.);
         float sw = .55 + .45 * sin(vWP.y * 11. - uT * 4.) * sin(vWP.x * 7. + uT * 2.3);
         gl_FragColor.rgb += uShade * vec3(.12, .9, .78) * pow(fr, 2.2) * (.6 + .8 * sw) * 1.6; }`);
   };
-  m.customProgramCacheKey = () => 'p3dress6';
+  m.customProgramCacheKey = () => 'p3dress7';
   m.envMapIntensity = .55;
   return m;
 }
