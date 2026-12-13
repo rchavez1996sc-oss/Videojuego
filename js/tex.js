@@ -646,7 +646,7 @@ export function pFlags(seed = 31) {
 }
 // highland grass: olive-to-fresh greens in soft patches with a few brushed tufts (no noise)
 export function pGrass(seed = 37) {
-  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed); g.fillStyle = '#6f8a46'; g.fillRect(0, 0, n, n);
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed); g.fillStyle = '#6c8648'; g.fillRect(0, 0, n, n);
   for (let i = 0; i < 34; i++) { const x = Rn() * n, y = Rn() * n, r = 18 + Rn() * 46, col = pk2(Rn, ['rgba(140,160,80,.4)', 'rgba(84,118,60,.4)', 'rgba(160,150,84,.3)', 'rgba(96,132,66,.35)']), rot = Rn() * 3; wrapDraw(n, (ox, oy) => { g.fillStyle = col; g.beginPath(); g.ellipse(x + ox, y + oy, r, r * .6, rot, 0, 7); g.fill(); }); }
   for (let i = 0; i < 700; i++) { const x = Rn() * n, y = Rn() * n, l = 4 + Rn() * 6; g.strokeStyle = pk2(Rn, ['#8ea85a', '#5f8244', '#a4b46a', '#4f7040']); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 1, y - l * .6, x + (Rn() - .5) * 4, y - l); g.stroke(); }
   return c;

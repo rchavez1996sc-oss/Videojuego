@@ -117,7 +117,7 @@ function mats(renderer) {
   M.dirt = std((X.dirt(), X.pDirt()), { nm: .8, r: .95 }); M.grass = std((X.grass(), X.pGrass()), { nm: .6, r: .95 }); M.stone = std((X.stoneBlocks(), X.pAshlar()), { nm: 1, r: .85 });
   M.conc = std(X.concrete('#9a958b'), { nm: 1.2 }); M.white = std(X.concrete('#d8d2c4'), { nm: 1 });
   // Cusco centre: painted Inca andesite base, flagstone + river-cobble streets, open balconies with turned balusters
-  M.inca = std(X.incaWall(), { nm: 1.6, r: .92 }); M.lawn = std(X.lawn(), { nm: .8, r: .95 }); M.cus = std(X.cuscoStreet(), { nm: 1.2, r: .75 });
+  M.inca = std(X.incaWall(), { nm: 1.6, r: .92 }); M.lawn = std(X.lawn(), { nm: .8, r: .95 }); M.lawn.polygonOffset = true; M.lawn.polygonOffsetFactor = -2; M.lawn.polygonOffsetUnits = -4; /* patios lie 2 cm over the slab: keep them on top at any distance */ M.cus = std(X.cuscoStreet(), { nm: 1.2, r: .75 });
   { const src = X.balusters(), c = X.cv(256, 384), g = c.getContext('2d'); // one atlas, three paints (green, blue, wood): a single material for every balcony rail
     ['#3f7f5a', '#3a5cb4', '#8f5430'].forEach((col, k) => { const t = X.cv(256, 128), tg = t.getContext('2d'); tg.drawImage(src, 0, 0); tg.globalCompositeOperation = 'multiply'; tg.fillStyle = col; tg.fillRect(0, 0, 256, 128); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(src, 0, 0); g.drawImage(t, 0, k * 128); });
     const bt = T(c); M.rail = new THREE.MeshStandardMaterial({ map: bt, alphaTest: .5, roughness: .75, side: THREE.DoubleSide }); }
@@ -231,6 +231,10 @@ export function buildCity(scene, renderer) {
     const z = b.zone, w = b.x1 - b.x0, d = b.z1 - b.z0, m = 1.8;
     const dN = Math.min(rr(11, 18), d / 2 - 2), dS = Math.min(rr(11, 18), d / 2 - 2), dW = Math.min(rr(11, 17), w / 2 - 2), dE = Math.min(rr(11, 17), w / 2 - 2);
     const casaLot = sp === 'casa';
+    { // the inner patio of the manzana: a painted lawn (and often a molle) instead of bare slab, as seen from the hills and rooftops
+      const px0 = b.x0 + m + dW + .3, px1 = b.x1 - m - dE - .3, pz0 = b.z0 + m + dN + .3, pz1 = b.z1 - m - dS - .3;
+      if (z <= 1 && !casaLot && px1 - px0 > 6 && pz1 - pz0 > 6) { const L = acc((px0 + px1) / 2, (pz0 + pz1) / 2, 'lawn'), s = 4; L.quad([px0, .17, pz1], [px1, .17, pz1], [px1, .17, pz0], [px0, .17, pz0], [0, 1, 0], [px0 / s, pz1 / s, px1 / s, pz1 / s, px1 / s, pz0 / s, px0 / s, pz0 / s]);
+        const h = hR(px0, pz0, 11); if (h < .6) { const tx = px0 + (px1 - px0) * (.3 + .4 * hR(px0, pz0, 12)), tz = pz0 + (pz1 - pz0) * (.3 + .4 * hR(px0, pz0, 13)); trees.push({ x: tx, z: tz, s: .6 + .3 * h, k: h < .45 ? 1 : 0 }); addB({ x0: tx - .3, z0: tz - .3, x1: tx + .3, z1: tz + .3, h: 3 }); } } }
     const split = (a0, a1, cb) => { let a = a0; while (a < a1 - 5) { let lw = z === 0 ? rr(10, 17) : rr(7, 14); if (a1 - (a + lw) < 6) lw = a1 - a; cb(a, Math.min(a1, a + lw)); a += lw; } };
     // facades don't sit on one ruler-straight line: small setbacks, the odd gap (pasaje / callejón)
     const jit = () => z === 0 ? (R() < .25 ? rr(0, .7) : 0) : (R() < .45 ? rr(0, 1.8) : 0);
@@ -688,7 +692,15 @@ export function buildCity(scene, renderer) {
     const g = new THREE.PlaneGeometry(S, S, N, N); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cx);
     const p = g.attributes.position, col = []; const uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), h = hgt(x, z); p.setY(i, h - (h < .2 ? .05 : 0) - drop); const k = Math.min(1, Math.max(0, h / 60)); const rock = Math.min(1, Math.max(0, (h - 80) / 120)); col.push(.55 + k * .25 - rock * .2, .5 + k * .2 - rock * .15, .38 + k * .1); uv.setXY(i, x / 8, z / 8); }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    g.computeVertexNormals();
+    { // painted hillsides: fresh grass on the flats, dry ichu-yellow on the shoulders, warm grey rock on the steep faces (sharp bands, like a painted background)
+      const nm = g.attributes.normal, ss = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), ny = nm.getY(i), h = p.getY(i) + drop, wob = .05 * Math.sin(x * .07 + z * .05) + .04 * Math.sin(x * .023 - z * .031);
+        const blob = Math.sin(x * .011 + 1.3) * Math.sin(z * .013 - .7) + .5 * Math.sin(x * .029 - z * .021), dry = ss(.15, .45, blob) * ss(5, 16, h), rk = ss(.84, .78, ny + wob * .5) * ss(5, 14, h), j = i * 3;
+        const r0 = col[j], g0 = col[j + 1], b0 = col[j + 2];
+        col[j] = r0 + (1.05 - r0) * dry; col[j + 1] = g0 + (.86 - g0) * dry; col[j + 2] = b0 + (.62 - b0) * dry; // ichu
+        col[j] += (1.28 - col[j]) * rk; col[j + 1] += (.98 - col[j + 1]) * rk; col[j + 2] += (1.55 - col[j + 2]) * rk; } } // rock (grass texture × this ≈ warm grey)
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const m = new THREE.Mesh(g, M.terrain); m.receiveShadow = !drop; m.userData.terrain = true; scene.add(m);
   }
   // world bounds
