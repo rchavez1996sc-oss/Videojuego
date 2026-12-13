@@ -1029,7 +1029,7 @@ function updCombatFx(dt) {
 function hitmarker(kill) { const h = $('hitm'); h.classList.remove('on', 'kill'); void h.offsetWidth; h.classList.add('on'); if (kill) h.classList.add('kill'); }
 
 /* ================= BUBBLES (speech) ================= */
-function bubble(a, text, dur = 2.6) {  if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bub'; $('bubs').appendChild(a.bubble); } a.bubble.textContent = text; a.sayT = dur; a.bubble.style.display = 'block'; }
+function bubble(a, text, dur = 2.6) { if (a.dead || a.alive === false) return; if (!a.bubble) { a.bubble = document.createElement('div'); a.bubble.className = 'bub'; $('bubs').appendChild(a.bubble); } a.bubble.textContent = text; a.sayT = dur; a.bubble.style.display = 'block'; }
 
 /* ================= COMBAT: PLAYER ================= */
 let camYaw = Math.PI, camPitch = .12, camDist = 3.4;
@@ -1157,7 +1157,7 @@ function damage(a, dmg, o = {}) {
   else if (a.hostile && a.kind !== 'boss' && !a.stag && Math.random() < .4) a.guardT = rnd(.6, 1.6);
 }
 function kill(a, o) {
-  a.alive = false; a.hp = 0; a.dead = true; a.act = 'hurt'; S.sfx(a.alien ? 'die' : 'hurt');
+  a.alive = false; a.hp = 0; a.dead = true; a.act = 'hurt'; if (a.bubble) a.bubble.style.display = 'none'; a.sayT = 9e9; S.sfx(a.alien ? 'die' : 'hurt');
   if (a.alien) { stats.kills++; S.sfx('kill'); a.dissolve = 1.2; FX.ashPuff(a.x, a.y, a.z); if (o && (o.gun || o.melee) && !o.exec) slow(.3, .28); burst(a.x, a.y + 1, a.z, 22, 0x46f0d2, 1.6, 1.1, 1.5); a.onDie && a.onDie(a); if (a.drop) dropItem(a.x, a.z, a.drop); else if (Math.random() < .75) dropItem(a.x + .4, a.z + .3, Math.random() < .2 ? 'heal' : 'ammo', 6 + (Math.random() * 3 | 0) * 3); }
   else { a.fallT = 0; a.onDie && a.onDie(a); }
   if (a.token) { a.token = false; }
@@ -1984,7 +1984,8 @@ const mini = $('mini'), mg = mini.getContext('2d');
 function updHud() {
   $('hpb').style.width = P.hp + '%'; $('stb').style.width = P.stam + '%'; $('hpw').classList.toggle('low', P.hp < 30);
   const id = curWid(), w = WEP[id]; $('wepn').textContent = w.name;
-  $('ammo').innerHTML = w.gun ? `<b>${P.mag[id]}</b><span>/ ${P.ammo[id]}</span>` : '<span>' + (w.melee ? 'cuerpo a cuerpo' : '') + '</span>';
+  if (P.bike && !(P.aim || P.aimHold > 0)) { $('wepn').textContent = 'Moto'; $('ammo').innerHTML = `<b>${Math.round(Math.abs(P.bike.v) * 3.6)}</b><span>km/h</span>`; }
+  else $('ammo').innerHTML = w.gun ? `<b>${P.mag[id]}</b><span>/ ${P.ammo[id]}</span>` : '<span>' + (w.melee ? 'cuerpo a cuerpo' : '') + '</span>';
   $('reload').style.display = P.reloadT > 0 ? 'block' : 'none';
   $('obsk').classList.toggle('cd', P.obsCd > 0); $('obsk').style.setProperty('--p', P.obsCd > 0 ? (1 - P.obsCd / (P.illa ? 6 : 9)) : 1);
   $('wslots').innerHTML = P.weps.map((k, i) => `<i class="${i === P.wi ? 'on' : ''}">${i + 1}</i>`).join('');
