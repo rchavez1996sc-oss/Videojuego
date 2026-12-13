@@ -88,6 +88,9 @@ export let XL, ZL, blocks = [], plazaB;
 export const SHOPS = [], holes = [];
 export const fronts = [], bodegas = [], lamps = [], pools = [], tanks = [], trees = [], shrubs = [], fires = [], parked = [], benches = [], spots = {}, glints = [];
 export const zoneOf = (x, z) => { const d = Math.max(Math.abs(x - C), Math.abs(z - C)); return d < 330 ? 0 : d < 640 ? 1 : 2; };
+// the colonial core around the Plaza de Armas (≈3 blocks each way), built after the streets around the real plaza in Cusco
+export const inCore = (x, z) => Math.max(Math.abs(x - C), Math.abs(z - C)) < 250;
+const hR = (x, z, k = 0) => { const h = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return h - Math.floor(h); }; // positional hash: keeps the city's own random sequence untouched
 export function onBlock(x, z) { // sidewalk/block test
   return !!blockAt(x, z);
 }
@@ -113,6 +116,11 @@ function mats(renderer) {
   M.cob = std(cob, { nm: 3, r: .45 }); M.asp = std(asp, { nm: 1.2, r: .5 }); M.ver = std(ver, { nm: 1, r: .7 }); M.laja = std(X.laja(), { nm: 2, r: .5 });
   M.dirt = std(X.dirt(), { nm: 1.5, r: .95 }); M.grass = std(X.grass(), { nm: 1, r: .95 }); M.stone = std(X.stoneBlocks(), { nm: 2.5, r: .85 });
   M.conc = std(X.concrete('#9a958b'), { nm: 1.2 }); M.white = std(X.concrete('#d8d2c4'), { nm: 1 });
+  // Cusco centre: painted Inca andesite base, flagstone + river-cobble streets, open balconies with turned balusters
+  M.inca = std(X.incaWall(), { nm: 1.6, r: .92 }); M.lawn = std(X.lawn(), { nm: .8, r: .95 }); M.cus = std(X.cuscoStreet(), { nm: 1.2, r: .75 });
+  { const src = X.balusters(), c = X.cv(256, 384), g = c.getContext('2d'); // one atlas, three paints (green, blue, wood): a single material for every balcony rail
+    ['#3f7f5a', '#3a5cb4', '#8f5430'].forEach((col, k) => { const t = X.cv(256, 128), tg = t.getContext('2d'); tg.drawImage(src, 0, 0); tg.globalCompositeOperation = 'multiply'; tg.fillStyle = col; tg.fillRect(0, 0, 256, 128); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(src, 0, 0); g.drawImage(t, 0, k * 128); });
+    const bt = T(c); M.rail = new THREE.MeshStandardMaterial({ map: bt, alphaTest: .5, roughness: .75, side: THREE.DoubleSide }); }
   M.water = new THREE.MeshStandardMaterial({ color: 0x0b1620, roughness: .08, metalness: .6 });
   M.terrain = new THREE.MeshStandardMaterial({ map: T(X.grass()), vertexColors: true, roughness: .95 });
   M.dark = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: .6, metalness: .3 });
@@ -172,7 +180,9 @@ export function buildCity(scene, renderer) {
 
   /* --- roads --- */
   const roadMat = (x, z) => { const d = Math.max(Math.abs(x - C), Math.abs(z - C)); return d < 420 ? 'cob' : d < 760 ? 'asp' : 'dirtR'; };
-  const roadQuad = (x0, z0, x1, z1, y, kind) => { const a = acc((x0 + x1) / 2, (z0 + z1) / 2, kind), s = kind === 'cob' ? 2.6 : kind === 'asp' ? 6 : 6; a.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [x0 / s, z1 / s, x1 / s, z1 / s, x1 / s, z0 / s, x0 / s, z0 / s]); };
+  const roadQuad = (x0, z0, x1, z1, y, kind, vert) => { const a = acc((x0 + x1) / 2, (z0 + z1) / 2, kind), s = kind === 'cob' ? 2.6 : kind === 'asp' ? 6 : 6;
+    if (kind === 'cus') { const w = vert ? x1 - x0 : z1 - z0, L = w * 1.1; if (vert) a.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [0, z1 / L, 1, z1 / L, 1, z0 / L, 0, z0 / L]); else a.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [1, x0 / L, 1, x1 / L, 0, x1 / L, 0, x0 / L]); return; }
+    a.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [x0 / s, z1 / s, x1 / s, z1 / s, x1 / s, z0 / s, x0 / s, z0 / s]); };
   for (const [Ls, Os, vert] of [[XL, ZL, true], [ZL, XL, false]]) for (const L of Ls) {
     for (let k = 0; k < Os.length - 1; k++) {
       if (closed.has((vert ? 'v' : 'h') + Ls.indexOf(L) + '_' + k)) continue;
@@ -180,8 +190,8 @@ export function buildCity(scene, renderer) {
       const [x, z] = vert ? [L.c, mid] : [mid, L.c];
       if (!flatAt(x, z) || !flatAt(vert ? L.c : a, vert ? a : L.c) || !flatAt(vert ? L.c : b, vert ? b : L.c)) continue;
       if (!vert && riverNear(a, L.c - L.w / 2, b, L.c + L.w / 2, 1)) continue;
-      const kind = roadMat(x, z);
-      if (vert) roadQuad(L.c - L.w / 2, a, L.c + L.w / 2, b, .02, kind); else roadQuad(a, L.c - L.w / 2, b, L.c + L.w / 2, .03, kind);
+      const ring = Math.abs(L.c - C) < 60, kind = !ring && L.w < 12 && inCore(x, z) ? 'cus' : roadMat(x, z);
+      if (vert) roadQuad(L.c - L.w / 2, a, L.c + L.w / 2, b, .02, kind, true); else roadQuad(a, L.c - L.w / 2, b, L.c + L.w / 2, .03, kind, false);
       // lamps
       for (let s = vert ? a : a; s < b; s += 31) {
         const side = ((s / 31 | 0) % 2) ? 1 : -1, off = L.w / 2 - .5;
@@ -240,10 +250,16 @@ export function buildCity(scene, renderer) {
   }
   buildCasa(CASA);
 
+  function brickRow(r) { return X.ROWS[r].st === 'brk' || X.ROWS[r].st === 'brkp'; }
   function pickRow(zone) { if (zone === 0) return ri(0, 4); if (zone === 1) return R() < .5 ? ri(0, 4) : ri(5, 7); return R() < .6 ? ri(8, 10) : ri(5, 7); }
   function building(L) {
     const zone = L.zone, portal = (L.sp === 'portalW' && L.f === 'w') || (L.sp === 'portalE' && L.f === 'e') || (L.sp === 'portalN' && L.f === 'n');
-    const row = portal ? ri(0, 4) : pickRow(zone), st = X.ROWS[row].st, brick = st === 'brk' || st === 'brkp';
+    let row = portal ? ri(0, 4) : pickRow(zone); const mx = (L.x0 + L.x1) / 2, mz = (L.z0 + L.z1) / 2, core = inCore(mx, mz);
+    if (core && !brickRow(row)) { const h = hR(mx, mz, 3); row = h < .62 ? 0 : h < .8 ? 1 : row; } // the centre is mostly whitewash with a grey-blue or ochre zócalo
+    const st = X.ROWS[row].st, brick = st === 'brk' || st === 'brkp';
+    // Inca andesite base course under the casona (about half the fronts in the core), as on Triunfo, Hatunrumiyoc and Loreto
+    L.inca = core && !brick && !portal && L.sp !== 'casa' && hR(mx, mz, 5) < .66 ? 1 + hR(mx, mz, 6) * .28 : 0;
+    L.balc = hR(mx, mz, 7); L.core = core;
     if (zone === 2 && !brick && R() < .12) { // empty lot with fence wall
       const a = acc(L.x0, L.z0, 'wall'); const h = 2.4; facade(a, L, L.f, h, h, 1, row, 'fence'); addB({ x0: L.x0, z0: L.z0, x1: L.x1, z1: L.z1, h }); return;
     }
@@ -252,7 +268,7 @@ export function buildCity(scene, renderer) {
     const H = fh0 + (floors - 1) * fh1;
     const a = acc(L.x0, L.z0, 'wall');
     for (const f of ['n', 's', 'e', 'w']) facade(a, L, f, fh0, fh1, floors, row, f === L.f ? (portal ? 'portal' : 'front') : 'side');
-    addB({ x0: L.x0, z0: L.z0, x1: L.x1, z1: L.z1, h: H, bld: 1 });
+    { const e = L.inca ? .1 : 0; addB({ x0: L.x0 - (L.f === 'w' ? e : 0), z0: L.z0 - (L.f === 'n' ? e : 0), x1: L.x1 + (L.f === 'e' ? e : 0), z1: L.z1 + (L.f === 's' ? e : 0), h: H, bld: 1 }); }
     { const F = faceDef(L, L.f); fronts.push({ A: F.A, B: F.B, nx: F.N[0], nz: F.N[2], zone, H, brick, fh0, portal, sp: L.sp }); }
     if (!portal && L.zone < 2 && L.sp !== 'casa' && R() < .11 && L.x1 - L.x0 > 6 && L.z1 - L.z0 > 6) { const F = faceDef(L, L.f); bodegas.push({ x: (F.A[0] + F.B[0]) / 2, z: (F.A[1] + F.B[1]) / 2, nx: F.N[0], nz: F.N[2], k: bodegas.length }); }
     // roof
@@ -279,9 +295,11 @@ export function buildCity(scene, renderer) {
         const deep = Math.abs(F.N[0]) > .5 ? L.x1 - L.x0 : L.z1 - L.z0;
         if (ground && col === 4 && (kind === 'front' || kind === 'portal')) { if (deep > 5.2 && L.zone < 2 && R() < .42) { openShop(a, ax, az, bx, bz, y, h, F.N, tileUV(col, row), L); continue; } col = 3; }
         a.quad([ax, y, az], [bx, y, bz], [bx, y + h, bz], [ax, y + h, az], F.N, tileUV(col, row));
+        if (ground && kind === 'front' && L.inca && col !== 2) incaBase(ax, az, bx, bz, F.N, L.inca);
         if (kind !== 'side' && kind !== 'fence' && (col === 1 || col === 4 || col === 7)) { const mx = (ax + bx) / 2 + F.N[0] * 1.6, mz = (az + bz) / 2 + F.N[2] * 1.6; pools.push({ x: mx, z: mz, r: col === 4 ? 4.2 : 2.6, c: X.ROWS[row].st.startsWith('brk') && col === 7 ? 0x9ab4ff : 0xffb060, a: col === 4 ? .5 : .28 }); }
-        if (!ground && (kind === 'front' || kind === 'portal') && st === 'col' && (col === 6 || col === 7) && R() < .55) balcony(ax, az, bx, bz, F.N, y);
+        if (!ground && (kind === 'front' || kind === 'portal') && st === 'col' && (col === 6 || col === 7) && R() < .55 && kind !== 'portal') { if (L.core && hR(ax, az, 9) < .7) openBalcony(ax, az, bx, bz, F.N, y, L.balc < .45 ? 0 : L.balc < .8 ? 1 : 2, .08, .7); else balcony(ax, az, bx, bz, F.N, y); }
       }
+      if (kind === 'portal' && fl === 1) openBalcony(F.A[0], F.A[1], F.B[0], F.B[1], F.N, y, 2, .01, .95); // the long wooden balcony that runs over the portales
       y += h;
     }
     if (kind === 'portal') { // upper slab over arcade
@@ -324,9 +342,47 @@ export function buildCity(scene, renderer) {
     a.quad([x0, y1 + .12, z0], [x1, y1 + .12, z1], [fx1, y1 + .12, fz1], [fx0, y1 + .12, fz0], [0, 1, 0], [0, 0, 1, 0, 1, .06, 0, .06]);
     a.quad([x0, y0, z0], [x1, y0, z1], [fx1, y0, fz1], [fx0, y0, fz0], [0, -1, 0], [0, 0, 1, 0, 1, .06, 0, .06]);
   }
+  // painted Inca base: a stone course standing 10 cm proud of the wall (the lot collider is widened to match)
+  function incaBase(ax, az, bx, bz, N, hb) {
+    const a = acc(ax, az, 'inca'), e = .1, xs = [ax, bx, ax + N[0] * e, bx + N[0] * e], zs = [az, bz, az + N[2] * e, bz + N[2] * e];
+    a.box(Math.min(...xs) - (N[0] ? 0 : .002), 0, Math.min(...zs) - (N[2] ? 0 : .002), Math.max(...xs), hb, Math.max(...zs), 3.4);
+  }
+  // open colonial balcony: plank floor on corbels and a turned-baluster rail (green, blue or wood) on three sides
+  function openBalcony(ax, az, bx, bz, N, y, paint, ins, d) {
+    const w = acc(ax, az, 'wood'), r = acc(ax, az, 'rail'), v1 = 1 - paint / 3 - .004, v0 = 1 - (paint + 1) / 3 + .004, px = bx - ax, pz = bz - az, len = Math.hypot(px, pz) || 1, ux = px / len, uz = pz / len;
+    const x0 = ax + px * ins, z0 = az + pz * ins, x1 = bx - px * ins, z1 = bz - pz * ins, fy = y + .05, ry = fy + .1, rh = .95;
+    const F = (x, z, k) => [x + N[0] * k, z + N[2] * k], f0 = F(x0, z0, d), f1 = F(x1, z1, d);
+    { const xs = [x0, x1, f0[0], f1[0]], zs = [z0, z1, f0[1], f1[1]]; w.box(Math.min(...xs), fy - .1, Math.min(...zs), Math.max(...xs), fy + .02, Math.max(...zs), 1); }
+    const L2 = Math.hypot(x1 - x0, z1 - z0);
+    for (let t = .3; t < L2 - .1; t += Math.max(.9, (L2 - .6) / Math.max(1, Math.round((L2 - .6) / 1.2)))) { const cx = x0 + ux * t, cz = z0 + uz * t, ex = cx + N[0] * d * .8, ez = cz + N[2] * d * .8;
+      if (N[2]) w.box(cx - .06, fy - .42, Math.min(cz, ez), cx + .06, fy - .1, Math.max(cz, ez), 1); else w.box(Math.min(cx, ex), fy - .42, cz - .06, Math.max(cx, ex), fy - .1, cz + .06, 1); }
+    const U = L2 / 2, D = d / 2;
+    r.quad([f0[0], ry, f0[1]], [f1[0], ry, f1[1]], [f1[0], ry + rh, f1[1]], [f0[0], ry + rh, f0[1]], N, [0, v0, U, v0, U, v1, 0, v1]);
+    r.quad([x0, ry, z0], [f0[0], ry, f0[1]], [f0[0], ry + rh, f0[1]], [x0, ry + rh, z0], [-ux, 0, -uz], [0, v0, D, v0, D, v1, 0, v1]);
+    r.quad([f1[0], ry, f1[1]], [x1, ry, z1], [x1, ry + rh, z1], [f1[0], ry + rh, f1[1]], [ux, 0, uz], [0, v0, D, v0, D, v1, 0, v1]);
+  }
+  // round stone arches between the portal columns (front and back faces plus the soffit), as on the plaza's portales
+  function portalArches(F, n, fh0) {
+    const a = acc(F.A[0], F.A[1], 'stone'), ux = (F.B[0] - F.A[0]), uz = (F.B[1] - F.A[1]), len = Math.hypot(ux, uz), tx = ux / len, tz = uz / len, NS = 10, dep = .7;
+    const pt = (s, yy, k) => [F.A[0] + tx * s - F.N[0] * k, yy, F.A[1] + tz * s - F.N[2] * k], uv = (s, yy) => [s / 1.5, yy / 1.5];
+    for (let i = 0; i < n; i++) {
+      const s0 = len * i / n + .3, s1 = len * (i + 1) / n - .3, r = (s1 - s0) / 2, m = (s0 + s1) / 2, ys = fh0 - .38 - r;
+      for (let k = 0; k < NS; k++) {
+        const a0 = Math.PI * k / NS, a1 = Math.PI * (k + 1) / NS, sA = m - Math.cos(a0) * r, sB = m - Math.cos(a1) * r, yA = ys + Math.sin(a0) * r, yB = ys + Math.sin(a1) * r;
+        for (const [kk, nn] of [[-.005, F.N], [dep, [-F.N[0], 0, -F.N[2]]]]) {
+          const q = [pt(sA, yA, kk), pt(sB, yB, kk), pt(sB, fh0, kk), pt(sA, fh0, kk)], u = [...uv(sA, yA), ...uv(sB, yB), ...uv(sB, fh0), ...uv(sA, fh0)];
+          if (kk > 0) a.quad(q[1], q[0], q[3], q[2], nn, [u[2], u[3], u[0], u[1], u[6], u[7], u[4], u[5]]); else a.quad(q[0], q[1], q[2], q[3], nn, u);
+        }
+        const am = (a0 + a1) / 2, nIn = [tx * Math.cos(am), -Math.sin(am), tz * Math.cos(am)];
+        a.quad(pt(sB, yB, -.005), pt(sA, yA, -.005), pt(sA, yA, dep), pt(sB, yB, dep), nIn, [sB / 1.5, 0, sA / 1.5, 0, sA / 1.5, dep / 1.5, sB / 1.5, dep / 1.5]);
+      }
+    }
+    // capitals and bases on every column
+    for (let i = 0; i <= n; i++) { const s0 = len * i / n, r = (len / n - .6) / 2, ys = fh0 - .38 - r, c = pt(s0, 0, .35); a.box(c[0] - .4, ys - .22, c[2] - .4, c[0] + .4, ys, c[2] + .4, 1.5); a.box(c[0] - .4, .15, c[2] - .4, c[0] + .4, .45, c[2] + .4, 1.5); }
+  }
   function gableRoof(L, H) {
     const a = acc(L.x0, L.z0, 'tile'), w = acc(L.x0, L.z0, 'wood'), alongX = L.f === 'n' || L.f === 's', s = 1.7;
-    const o = .15, of = .8;
+    const o = .15, core = inCore((L.x0 + L.x1) / 2, (L.z0 + L.z1) / 2), of = core ? 1.15 : .8;
     if (alongX) {
       const zN = L.z0 - (L.f === 'n' ? of : .3), zS = L.z1 + (L.f === 's' ? of : .3), zm = (L.z0 + L.z1) / 2, rh = Math.min(2.4, (L.z1 - L.z0) * .2), xa = L.x0 - o, xb = L.x1 + o;
       const sl = Math.hypot(zS - zm, rh) / s;
@@ -334,6 +390,7 @@ export function buildCity(scene, renderer) {
       a.quad([xb, H, zN], [xa, H, zN], [xa, H + rh, zm], [xb, H + rh, zm], [0, 1, -.3], [xb / s, 0, xa / s, 0, xa / s, sl, xb / s, sl]);
       const wa = acc(L.x0, L.z0, 'wall'), tu = tileUV(8, 0); wa.tri([L.x0, H, L.z0], [L.x0, H, L.z1], [L.x0, H + rh, zm], [-1, 0, 0], [tu[0], tu[1], tu[2], tu[3], (tu[0] + tu[2]) / 2, tu[5]]); wa.tri([L.x1, H, L.z1], [L.x1, H, L.z0], [L.x1, H + rh, zm], [1, 0, 0], [tu[0], tu[1], tu[2], tu[3], (tu[0] + tu[2]) / 2, tu[5]]);
       const fz = L.f === 'n' ? L.z0 : L.z1, ez = L.f === 'n' ? zN : zS; w.quad([xa, H - .02, fz], [xb, H - .02, fz], [xb, H - .02, ez], [xa, H - .02, ez], [0, -1, 0], [0, 0, (xb - xa) / 2, 0, (xb - xa) / 2, .5, 0, .5]);
+      if (core) for (let x = xa + .25; x < xb - .1; x += .6) w.box(x - .05, H - .17, Math.min(fz, ez) + (L.f === 'n' ? .03 : 0), x + .05, H - .03, Math.max(fz, ez) - (L.f === 's' ? .03 : 0), 1); // canes: the rafter ends under the eave
     } else {
       const xW = L.x0 - (L.f === 'w' ? of : .3), xE = L.x1 + (L.f === 'e' ? of : .3), xm = (L.x0 + L.x1) / 2, rh = Math.min(2.4, (L.x1 - L.x0) * .2), za = L.z0 - o, zb = L.z1 + o;
       const sl = Math.hypot(xE - xm, rh) / s;
@@ -341,6 +398,7 @@ export function buildCity(scene, renderer) {
       a.quad([xW, H, za], [xW, H, zb], [xm, H + rh, zb], [xm, H + rh, za], [-.3, 1, 0], [za / s, 0, zb / s, 0, zb / s, sl, za / s, sl]);
       const wa = acc(L.x0, L.z0, 'wall'), tu = tileUV(8, 0); wa.tri([L.x1, H, L.z0], [L.x0, H, L.z0], [xm, H + rh, L.z0], [0, 0, -1], [tu[0], tu[1], tu[2], tu[3], (tu[0] + tu[2]) / 2, tu[5]]); wa.tri([L.x0, H, L.z1], [L.x1, H, L.z1], [xm, H + rh, L.z1], [0, 0, 1], [tu[0], tu[1], tu[2], tu[3], (tu[0] + tu[2]) / 2, tu[5]]);
       const fx = L.f === 'w' ? L.x0 : L.x1, ex = L.f === 'w' ? xW : xE; w.quad([fx, H - .02, za], [ex, H - .02, za], [ex, H - .02, zb], [fx, H - .02, zb], [0, -1, 0], [0, 0, .5, 0, .5, (zb - za) / 2, 0, (zb - za) / 2]);
+      if (core) for (let z = za + .25; z < zb - .1; z += .6) w.box(Math.min(fx, ex) + (L.f === 'w' ? .03 : 0), H - .17, z - .05, Math.max(fx, ex) - (L.f === 'e' ? .03 : 0), H - .03, z + .05, 1);
     }
   }
   function flatRoof(L, H) {
@@ -357,6 +415,7 @@ export function buildCity(scene, renderer) {
   }
   function portalCols(L, fh0) {
     const F = faceDef(L, L.f), len = Math.hypot(F.B[0] - F.A[0], F.B[1] - F.A[1]), n = Math.max(2, Math.round(len / 3.4)), a = acc(L.x0, L.z0, 'stone');
+    portalArches(F, n, fh0);
     for (let i = 0; i <= n; i++) { const t = i / n, x = F.A[0] + (F.B[0] - F.A[0]) * t - F.N[0] * .35, z = F.A[1] + (F.B[1] - F.A[1]) * t - F.N[2] * .35; a.box(x - .3, .15, z - .3, x + .3, fh0, z + .3, 1.5); addB({ x0: x - .3, z0: z - .3, x1: x + .3, z1: z + .3, h: fh0 }); }
     // shrink collision of lot to exclude arcade
     const b = B[B.length - n - 2]; if (b) { if (L.f === 'w') b.x0 += 3.6; if (L.f === 'e') b.x1 -= 3.6; if (L.f === 'n') b.z0 += 3.6; if (L.f === 's') b.z1 -= 3.6; }
@@ -366,7 +425,7 @@ export function buildCity(scene, renderer) {
   /* --- PLAZA --- */
   function buildPlaza(b) {
     const a = acc(b.cx, b.cz, 'laja'), s = 4; a.quad([b.x0, .16, b.z1], [b.x1, .16, b.z1], [b.x1, .16, b.z0], [b.x0, .16, b.z0], [0, 1, 0], [b.x0 / s, b.z1 / s, b.x1 / s, b.z1 / s, b.x1 / s, b.z0 / s, b.x0 / s, b.z0 / s]);
-    const g = acc(b.cx, b.cz, 'grassB'), st = acc(b.cx, b.cz, 'stone');
+    const g = acc(b.cx, b.cz, 'lawn'), st = acc(b.cx, b.cz, 'stone');
     const beds = [[-40, -40, -8, -8], [8, -40, 40, -8], [-40, 8, -8, 40], [8, 8, 40, 40]];
     for (const [x0, z0, x1, z1] of beds) { st.box(b.cx + x0, .16, b.cz + z0, b.cx + x1, .5, b.cz + z1, 1.5); g.box(b.cx + x0 + .3, .5, b.cz + z0 + .3, b.cx + x1 - .3, .52, b.cz + z1 - .3, 4);
       addB({ x0: b.cx + x0, z0: b.cz + z0, x1: b.cx + x1, z1: b.cz + z1, h: .5, low: true });
@@ -555,9 +614,9 @@ export function buildCity(scene, renderer) {
   for (const p of parked) { const hw = p.r ? 2.1 : .9, hd = p.r ? .9 : 2.1; addB({ x0: p.x - hw, z0: p.z - hd, x1: p.x + hw, z1: p.z + hd, h: 1.5, car: true }); }
 
   /* --- meshes from chunks --- */
-  const matOf = { wall: M.wall, tile: M.tile, flat: M.flat, cal: M.cal, bal: M.bal, wood: M.wood, rebar: M.rebar, ver: M.ver, cob: M.cob, asp: M.asp, dirtR: M.dirt, laja: M.laja, grassB: M.grass, stone: M.stone, conc: M.conc, shopIn: M.shopIn, shopFloor: M.shopFloor, shopCeil: M.shopCeil };
+  const matOf = { lawn: M.lawn, inca: M.inca, cus: M.cus, rail: M.rail, wall: M.wall, tile: M.tile, flat: M.flat, cal: M.cal, bal: M.bal, wood: M.wood, rebar: M.rebar, ver: M.ver, cob: M.cob, asp: M.asp, dirtR: M.dirt, laja: M.laja, grassB: M.grass, stone: M.stone, conc: M.conc, shopIn: M.shopIn, shopFloor: M.shopFloor, shopCeil: M.shopCeil };
   const meshes = [];
-  for (const c of chunks) if (c) for (const k in c) { const g = c[k].geo(); if (!g) continue; const m = new THREE.Mesh(g, matOf[k]); m.castShadow = !['ver', 'cob', 'asp', 'dirtR', 'laja', 'grassB', 'shopIn', 'shopFloor', 'shopCeil'].includes(k); m.receiveShadow = true; scene.add(m); meshes.push(m); }
+  for (const c of chunks) if (c) for (const k in c) { const g = c[k].geo(); if (!g) continue; const m = new THREE.Mesh(g, matOf[k]); m.castShadow = !['rail', 'lawn', 'cus', 'ver', 'cob', 'asp', 'dirtR', 'laja', 'grassB', 'shopIn', 'shopFloor', 'shopCeil'].includes(k); m.receiveShadow = true; scene.add(m); meshes.push(m); }
 
   // shop furniture: shelves full of goods, a counter, a fluorescent tube (all instanced)
   if (SHOPS.length) {

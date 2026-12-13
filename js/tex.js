@@ -541,3 +541,66 @@ export function ghibliSky() {
   return c;
 }
 export function leafTex() { const c = cv(32, 32), g = c.getContext('2d'); g.translate(16, 16); g.rotate(.6); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 0, 11, 5, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-10, 0); g.lineTo(10, 0); g.stroke(); return c; }
+
+/* ---------------- CUSCO CENTRE (painted, from Street View of Triunfo, Hatunrumiyoc, Plateros, Procuradores) ---------------- */
+// own RNG so the city's random sequence (street grid, lots) is untouched
+const hrng = seed => { let t = seed >>> 0; return () => { t = t + 0x6D2B79F5 | 0; let x = Math.imul(t ^ t >>> 15, 1 | t); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; };
+// Inca polygonal andesite base: pillowed stones with flat painted tones, a cool shadow side and thin warm-dark joints
+export function incaWall(seed = 7) {
+  const n = 512, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed), img = g.createImageData(n, n), d = img.data;
+  const pal = [[128, 110, 92], [142, 124, 102], [116, 102, 88], [150, 132, 108], [124, 112, 100], [136, 118, 96], [108, 98, 88], [120, 116, 104]];
+  // jittered rows of seeds: courses get a little smaller toward the top, as in the real walls
+  const P = []; let y = 0;
+  while (y < n - 30) { const hRow = 52 + Rn() * 30; let x = Rn() * 40; while (x < n) { const w = 56 + Rn() * 52; P.push([((x + w / 2 + (Rn() - .5) * 14) % n + n) % n, ((y + hRow / 2 + (Rn() - .5) * 18) % n + n) % n, pal[Math.floor(Rn() * pal.length)], .9 + Rn() * .2]); x += w; } y += hRow; }
+  const cell = 64, G = new Map(); P.forEach((p, i) => { const k = Math.floor(p[0] / cell) + ',' + Math.floor(p[1] / cell); (G.get(k) || G.set(k, []).get(k)).push(i); });
+  for (let py = 0; py < n; py++) for (let px = 0; px < n; px++) {
+    let d1 = 1e9, d2 = 1e9, i1 = 0, i1x = 0, i1y = 0; const cx = Math.floor(px / cell), cy = Math.floor(py / cell);
+    for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) { const gx = ((cx + ox) % 8 + 8) % 8, gy = ((cy + oy) % 8 + 8) % 8, wx = (cx + ox - gx) * cell, wy = (cy + oy - gy) * cell, L = G.get(gx + ',' + gy); if (!L) continue;
+      for (const i of L) { const q = P[i], dx = (q[0] + wx - px) * q[3], dy = (q[1] + wy - py) * 1.25, dd = Math.hypot(dx, dy); if (dd < d1) { d2 = d1; d1 = dd; i1 = i; i1x = q[0] + wx; i1y = q[1] + wy; } else if (dd < d2) d2 = dd; } }
+    const edge = d2 - d1, q = P[i1], col = q[2];
+    // pillowed stone in three flat tones: base face, a lit bevel on the upper edge, a cool shadow bevel on the lower one
+    const below = (py - i1y) * .8 + (px - i1x) * .25 > 0, bev = edge < 10;
+    const band = bev ? (below ? .78 : 1.14) : 1, cool = bev && below;
+    let r = col[0] * band, gg = col[1] * band, b = col[2] * band; if (cool) { r *= .93; gg *= .97; b *= 1.12; }
+    if (edge < 3) { const k = edge < 1.5 ? .5 : .3; r = r * (1 - k) + 70 * k; gg = gg * (1 - k) + 54 * k; b = b * (1 - k) + 52 * k; }
+    const o = (py * n + px) * 4; d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  // painterly grain: a few soft lichen/soot patches and brush flecks
+  for (let i = 0; i < 40; i++) { const x = Rn() * n, y2 = Rn() * n, r = 8 + Rn() * 26; g.fillStyle = Rn() < .5 ? 'rgba(96,104,80,.08)' : 'rgba(60,44,34,.07)'; g.beginPath(); g.ellipse(x, y2, r, r * .6, Rn() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 1600; i++) { g.fillStyle = Rn() < .5 ? 'rgba(255,246,226,.06)' : 'rgba(50,36,28,.07)'; g.fillRect(Rn() * n, Rn() * n, 1 + Rn() * 3, 1 + Rn()); }
+  return c;
+}
+// narrow centre street: flagstone strips either side of a river-cobble channel (u = across the street, v = along)
+export function cuscoStreet(seed = 11) {
+  const W = 512, H = 512, c = cv(W, H), g = c.getContext('2d'), Rn = hrng(seed);
+  g.fillStyle = '#5d554b'; g.fillRect(0, 0, W, H);
+  const cobbles = (x0, x1) => { for (let y = -10; y < H + 10; y += 13) for (let x = x0 + 4 + (y % 26 ? 6 : 0); x < x1 - 4; x += 12 + Rn() * 3) { const v = pk2(Rn, ['#8a8072', '#7b7266', '#958a7a', '#6f675c', '#a09381']); g.fillStyle = v; g.beginPath(); g.ellipse(x, y + (Rn() - .5) * 3, 5 + Rn() * 2, 4.5 + Rn() * 1.5, Rn() * 3, 0, 7); g.fill(); g.fillStyle = 'rgba(255,248,230,.16)'; g.beginPath(); g.ellipse(x - 1.5, y - 1.8, 2.6, 1.6, 0, 0, 7); g.fill(); } };
+  const flags = (x0, x1) => { for (let y = 0; y < H; ) { const h = 34 + Rn() * 30; let x = x0; while (x < x1 - 2) { const w = Math.min(x1 - x, 40 + Rn() * 46); const v = pk2(Rn, ['#9c9384', '#8f8778', '#a8a090', '#958a7a', '#867e70']); g.fillStyle = v; g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3); g.fillStyle = 'rgba(255,250,236,.12)'; g.fillRect(x + 1.5, y + 1.5, w - 3, 3); g.fillStyle = 'rgba(60,52,64,.14)'; g.fillRect(x + 1.5, y + h - 5, w - 3, 3.5); x += w; } y += h; } };
+  cobbles(0, 36); flags(36, 196); cobbles(196, 316); flags(316, 476); cobbles(476, W);
+  // the channel is worn darker and a touch damp
+  g.fillStyle = 'rgba(40,36,44,.16)'; g.fillRect(206, 0, 100, H);
+  for (let i = 0; i < 2200; i++) { g.fillStyle = Rn() < .5 ? 'rgba(255,248,230,.05)' : 'rgba(30,24,20,.08)'; g.fillRect(Rn() * W, Rn() * H, 1 + Rn() * 2, 1 + Rn() * 2); }
+  return c;
+}
+const pk2 = (Rn, a) => a[Math.floor(Rn() * a.length)];
+// open balcony rail: turned balusters between a top rail and a bottom board (white, tinted by the material colour)
+export function balusters() {
+  const W = 256, H = 128, c = cv(W, H), g = c.getContext('2d');
+  g.clearRect(0, 0, W, H); const lit = '#f4f0e6', mid = '#d8d2c4', dk = '#aaa49a';
+  g.fillStyle = lit; g.fillRect(0, 0, W, 14); g.fillStyle = dk; g.fillRect(0, 12, W, 4);
+  g.fillStyle = mid; g.fillRect(0, H - 22, W, 22); g.fillStyle = lit; g.fillRect(0, H - 22, W, 4);
+  for (let x = 8; x < W; x += 16) { // a turned baluster: neck, bulb, foot
+    g.fillStyle = mid; g.fillRect(x - 2, 16, 4, H - 38);
+    g.fillStyle = lit; g.beginPath(); g.ellipse(x, 62, 5.5, 18, 0, 0, 7); g.fill(); g.fillStyle = mid; g.beginPath(); g.ellipse(x + 1.6, 66, 3, 14, 0, 0, 7); g.fill();
+    g.fillStyle = lit; g.fillRect(x - 4.5, 26, 9, 4); g.fillRect(x - 4.5, 92, 9, 5);
+  }
+  return c;
+}
+// plaza lawn: a watered, vivid green, painted in a few flat tones with brushed tufts
+export function lawn(seed = 5) {
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed); g.fillStyle = '#4c7f36'; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 30; i++) { const x = Rn() * n, y = Rn() * n, r = 18 + Rn() * 44; g.fillStyle = Rn() < .5 ? 'rgba(118,160,70,.45)' : 'rgba(46,92,44,.45)'; for (const ox of [0, -n, n]) for (const oy of [0, -n, n]) { g.beginPath(); g.ellipse(x + ox, y + oy, r, r * .7, Rn() * 3, 0, 7); g.fill(); } }
+  for (let i = 0; i < 2600; i++) { const x = Rn() * n, y = Rn() * n, l = 3 + Rn() * 5; g.strokeStyle = pk2(Rn, ['#6fa64a', '#46803a', '#86b45a', '#548c3c', '#38703a']); g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Rn() - .5) * 3, y - l); g.stroke(); }
+  return c;
+}

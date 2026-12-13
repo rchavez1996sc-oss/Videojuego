@@ -144,7 +144,7 @@ const { lamps, pools, tanks, trees, shrubs, fires, parked, benches, spots } = CT
 
 // lamps: poles, heads, glow, cones, pools
 {
-  const n = lamps.length, poleG = new THREE.CylinderGeometry(.07, .11, 1, 6).translate(0, .5, 0), poleM = new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: .5, metalness: .6 });
+  const n = lamps.length, poleG = new THREE.CylinderGeometry(.07, .11, 1, 6).translate(0, .5, 0), poleM = new THREE.MeshStandardMaterial({ color: 0x1f3026, roughness: .5, metalness: .5 }); // painted cast iron, dark green as on the Cusco centre's colonial lamp posts
   const poles = new THREE.InstancedMesh(poleG, poleM, n), heads = new THREE.InstancedMesh(new THREE.BoxGeometry(.34, .42, .34), CT.M.lampHead, n), arm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, .08, .08).translate(.7, 0, 0), poleM, n);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
   let k = 0, ka = 0;
@@ -157,6 +157,11 @@ const { lamps, pools, tanks, trees, shrubs, fires, parked, benches, spots } = CT
     m4.compose(p.set(L.x, L.hy - .1, L.z), q.identity(), sc.set(1, L.type === 1 ? .35 : 1, 1)); heads.setMatrixAt(k, m4); k++;
   }
   arm.count = ka; [poles, heads, arm].forEach(m => { m.instanceMatrix.needsUpdate = true; m.castShadow = m !== heads; scene.add(m); });
+  // colonial lanterns (type 0): a pyramid cap and finial over the glass, and a fluted foot at the base of the post
+  { const L0 = lamps.filter(L => L.type === 0), capG = new THREE.ConeGeometry(.3, .26, 4, 1).rotateY(Math.PI / 4).translate(0, .13, 0), footG = new THREE.CylinderGeometry(.13, .2, .6, 8).translate(0, .3, 0);
+    const caps = new THREE.InstancedMesh(capG, poleM, L0.length), feet = new THREE.InstancedMesh(footG, poleM, L0.length);
+    L0.forEach((L, i) => { m4.compose(p.set(L.x, L.hy + .11, L.z), q.identity(), sc.set(1, 1, 1)); caps.setMatrixAt(i, m4); m4.compose(p.set(L.x, L.gy, L.z), q.identity(), sc.set(1, 1, 1)); feet.setMatrixAt(i, m4); });
+    for (const m of [caps, feet]) { m.instanceMatrix.needsUpdate = true; m.castShadow = true; scene.add(m); } }
   // glow points
   const gp = new Float32Array(n * 3), gc = new Float32Array(n * 3), col = new THREE.Color();
   lamps.forEach((L, i) => { gp.set([L.x, L.hy - .1, L.z], i * 3); col.set(L.c); gc.set([col.r, col.g, col.b], i * 3); });
@@ -472,7 +477,7 @@ function artPlane(cnv, w, h, x, y, z, ry, frame = 0x3a2614, glow = .18) {
   const conc = CT.M.conc || new THREE.MeshStandardMaterial({ color: 0x8a8a84 });
   for (const f of CT.fires) for (const sx of [-3.4, 3.4]) { const x = f.x + sx, z = f.z + 2.6, y = groundY0(x, z); const c = new THREE.Mesh(new THREE.BoxGeometry(2, .8, .6), conc); c.position.set(x, y + .4, z); c.castShadow = c.receiveShadow = true; scene.add(c); CT.addB({ x0: x - 1, z0: z - .3, x1: x + 1, z1: z + .3, h: y + .8, low: true }); }
   // sagging power/phone cables between street lamps
-  const LS = CT.lamps.filter(l => l.type === 0 || l.type === 1), pos = [];
+  const PZ = spots.plaza, LS = CT.lamps.filter(l => (l.type === 0 || l.type === 1) && !(PZ && l.x > PZ.x0 - 6 && l.x < PZ.x1 + 6 && l.z > PZ.z0 - 6 && l.z < PZ.z1 + 6)), pos = []; // no wires strung across the Plaza de Armas
   for (let i = 0; i < LS.length; i++) { const a = LS[i]; let best = null, bd = 1e9; for (let j = i + 1; j < LS.length; j++) { const b = LS[j], dd = Math.hypot(b.x - a.x, b.z - a.z); if (dd > 22 && dd < 42 && dd < bd) { bd = dd; best = b; } } if (!best) continue;
     for (const off of [.2, .55]) { const ya = groundY0(a.x, a.z) + a.y + off, yb = groundY0(best.x, best.z) + best.y + off, sag = .6 + bd * .02 + off; let px = a.x, py = ya, pz = a.z; for (let k = 1; k <= 12; k++) { const t = k / 12, x = lerp(a.x, best.x, t), z = lerp(a.z, best.z, t), y = lerp(ya, yb, t) - Math.sin(t * Math.PI) * sag; pos.push(px, py, pz, x, y, z); px = x; py = y; pz = z; } } }
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); scene.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0x0a0a0c, transparent: true, opacity: .8 })));
@@ -2083,6 +2088,6 @@ $('start').onclick = () => { if (!window.__ammoSeeded) { window.__ammoSeeded = 1
 };
 P.y = groundY(P.x, P.z); for (const a of actors) a.y = groundY(a.x, a.z);
 window.__U = { ints, get curInt() { return curInt; }, get hold() { return [holdIt && holdIt.label, holdT, !!keys.KeyE]; }, collide, topAt, spawnCiv, damage, kickAttack, knockDown, launchPlayer, cars, clues, composer, bloom, GRADE, PAINT, frustum: c => new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), inter: (f, o) => { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld); return f.intersectsSphere(s); }, P, actors, spots, CT, setStep: s => step = s, get step() { return step; }, get state() { return state; }, enemy, say, talkProf, startBoss: () => { P.x = spots.mirador.x - 20; P.z = spots.mirador.z + 10; step = 4; }, camera, scene, renderer, clues, giveWep, fire, setYaw: (y, p) => { camYaw = y; camPitch = p ?? camPitch; }, keys, mouse };
-window.__U.giveWep = giveWep; window.__U.fire = fire; window.__U.FX = FX; window.__U.CT = CT; window.__U.keepers = () => [...keepers.values()].length; window.__U.dog = dogFriend; window.__U.keys = keys; window.__U.pickups = pickups; window.__U.P = P; window.__U.mom = mom;
+window.__U.giveWep = giveWep; window.__U.fire = fire; window.__U.FX = FX; window.__U.CT = CT; window.__U.keepers = () => [...keepers.values()].length; window.__U.dog = dogFriend; window.__U.keys = keys; window.__U.pickups = pickups; window.__U.P = P; window.__U.mom = mom; window.__TOD = d => loadDayAssets().then(() => applyTOD(d)); window.__groundY = groundY; window.__U.bikes = bikes; window.__U.mountBike = mountBike;
 loop();
 $('loading').classList.add('hide');
