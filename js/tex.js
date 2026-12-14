@@ -477,8 +477,12 @@ export const BRANDS = [
   { t: 'Claro', s: 'TIENDA', bg: '#da291c', fg: '#ffffff', ac: '#ffffff', mark: 'rays', core: 1 },
   { t: 'entel', s: 'TIENDA', bg: '#0154a0', fg: '#ffffff', ac: '#ff7900', mark: 'dot', core: 1 },
   { t: 'Mass', s: 'PRECIOS BAJOS', bg: '#ffd200', fg: '#e30613', ac: '#e30613', mark: 'none', core: 1 },
+  { t: 'KasNet', s: 'AGENTE KASNET', bg: '#4b4bbc', fg: '#ffffff', ac: '#4c4c4c', mark: 'kas', core: 1 },
+  { t: 'bitel', s: 'TIENDA', bg: '#fff200', fg: '#03558b', ac: '#29bdbc', mark: 'dot', core: 1 },
   { t: "Norky's", s: 'POLLOS Y PARRILLAS', bg: '#d71920', fg: '#ffd200', ac: '#ffd200', mark: 'flame', menu: 'POLLERÍA' },
   { t: 'Rokys', s: 'POLLOS · PARRILLAS', bg: '#c8102e', fg: '#ffffff', ac: '#ffd200', mark: 'flame', menu: 'POLLERÍA' },
+  { t: 'Pardos', s: 'CHICKEN', bg: '#ed3237', fg: '#ffffff', ac: '#00a859', mark: 'flame', menu: 'POLLERÍA', sbg: '#ffffff', sc: '#00a859' },
+  { t: 'KasNet', s: 'AGENTE KASNET', bg: '#4b4bbc', fg: '#ffffff', ac: '#4c4c4c', mark: 'kas' },
   { t: 'POLLERÍA', s: 'EL REY DEL CARBÓN', bg: '#b3261e', fg: '#ffe08a', ac: '#ffffff', mark: 'flame' },
   { t: 'CHIFA', s: 'LUNG WAH', bg: '#9e1b1b', fg: '#f6c445', ac: '#f6c445', mark: 'circle' },
   { t: 'CEVICHERÍA', s: 'EL MUELLE', bg: '#0f6fa8', fg: '#ffffff', ac: '#ffd23f', mark: 'fish' },
@@ -496,20 +500,23 @@ export const BRANDS = [
   { t: 'BODEGA', s: 'LUCHITO', bg: '#ffffff', fg: '#c0141c', ac: '#1d4fa8', mark: 'circle', bod: 1, sp: 'pils' },
   { t: 'BODEGA', s: 'SANTA ROSITA', bg: '#f28c00', fg: '#ffffff', ac: '#6a1b0a', mark: 'coin', bod: 1, sp: 'inca' },
   { t: 'BODEGA', s: 'MI CAUSA', bg: '#2a8a3a', fg: '#ffffff', ac: '#ffd400', mark: 'leaf', bod: 1, sp: 'cusq' },
+  { t: 'BODEGA', s: 'DON PEPE', bg: '#1d4fa8', fg: '#ffffff', ac: '#ffd400', mark: 'circle', bod: 1, sp: 'glor' },
 ];
 // drinks sponsors painted on the right of bodega signs
-const SPONSORS = { inca: { t: 'Inca Kola', bg: '#ffd400', fg: '#1d3f8f', ac: '#e30613' }, cusq: { t: 'Cusqueña', bg: '#14110c', fg: '#d4ab52', ac: '#d4ab52' }, cris: { t: 'Cristal', bg: '#e30613', fg: '#ffffff', ac: '#1d3f8f' }, pils: { t: 'Pilsen Callao', bg: '#00703c', fg: '#ffffff', ac: '#e30613' } };
+const SPONSORS = { inca: { t: 'Inca Kola', bg: '#ffd400', fg: '#1d3f8f', ac: '#e30613' }, cusq: { t: 'Cusqueña', bg: '#14110c', fg: '#d4ab52', ac: '#d4ab52' }, cris: { t: 'Cristal', bg: '#e30613', fg: '#ffffff', ac: '#1d3f8f' }, pils: { t: 'Pilsen Callao', bg: '#00703c', fg: '#ffffff', ac: '#e30613' }, glor: { t: 'Gloria', bg: '#fdf6e3', fg: '#1b3f8f', ac: '#d7262e' } };
 // big stores: a wide sign over the front of a building facing an avenue
 export const BIGS = [
   { t: 'plazaVea', s: 'SUPERMERCADO', bg: '#e30613', fg: '#ffffff', ac: '#ffd200' },
   { t: 'Tottus', s: 'HIPERMERCADO', bg: '#3aaa35', fg: '#ffffff', ac: '#ffffff' },
   { t: 'Promart', s: 'HOMECENTER', bg: '#f47920', fg: '#ffffff', ac: '#ffffff' },
+  { t: 'SODIMAC', s: '', bg: '#e31e24', fg: '#ffffff', ac: '#0083c8', band: 'HOMECENTER' },
   { t: 'Mass', s: 'PRECIOS BAJOS TODOS LOS DÍAS', bg: '#ffd200', fg: '#e30613', ac: '#e30613' },
 ];
 export function bigSignCanvas(b) {
   const c = cv(1024, 192), g = c.getContext('2d'); g.fillStyle = b.bg; g.fillRect(0, 0, 1024, 192); g.fillStyle = b.ac; g.fillRect(0, 176, 1024, 16);
   g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 8; g.strokeRect(4, 4, 1016, 184);
   g.fillStyle = b.fg; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '900 104px "Arial Black", Impact, sans-serif'; g.fillText(b.t, 512, 118, 960);
+  if (b.band) { g.fillStyle = b.ac; g.fillRect(0, 132, 1024, 60); g.fillStyle = '#ffffff'; g.font = 'bold 40px Arial, sans-serif'; g.fillText(b.band, 512, 177, 900); return c; }
   g.font = 'bold 34px Arial, sans-serif'; g.fillText(b.s, 512, 162, 900); return c;
 }
 // chalk menus for the sidewalk A-frames in front of eateries (sierra food)
@@ -556,14 +563,15 @@ export function signCanvas(b) {
   else if (b.mark === 'rays') { for (let k = 0; k < 3; k++) { g.save(); g.rotate(-.5 + k * .5); g.fillRect(-4, -34, 8, 18); g.restore(); } g.beginPath(); g.arc(0, 8, 12, 0, 7); g.fill(); }
   else if (b.mark === 'dot') { g.beginPath(); g.arc(0, 0, 18, 0, 7); g.fill(); }
   else if (b.mark === 'none') { }
+  else if (b.mark === 'kas') { g.beginPath(); g.arc(0, 0, 28, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('K', 0, 2); }
   else if (b.mark === 'phone') { g.fillRect(-15, -30, 30, 60); g.fillStyle = b.bg; g.fillRect(-10, -22, 20, 36); }
   else { g.beginPath(); g.arc(0, 0, 26, 0, 7); g.fill(); }
   g.restore();
   const sp = b.sp && SPONSORS[b.sp], tw = sp ? 260 : 392, tx = b.mark === 'none' ? 24 : b.mark === 'oxxo' ? 170 : 104;
-  if (sp) { g.fillStyle = sp.bg; g.fillRect(384, 8, 120, 92); g.fillStyle = sp.ac; g.fillRect(384, 84, 120, 8); g.fillStyle = sp.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 900 24px "Arial Black", Arial, sans-serif'; const w = sp.t.split(' '); w.length > 1 ? (g.fillText(w[0], 444, 36, 112), g.fillText(w.slice(1).join(' '), 444, 64, 112)) : g.fillText(sp.t, 444, 50, 112); }
+  if (sp) { g.fillStyle = sp.bg; g.fillRect(384, 8, 120, 92); g.fillStyle = sp.ac; g.fillRect(384, 84, 120, 8); g.fillStyle = sp.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 900 24px "Arial Black", Arial, sans-serif'; if (b.sp === 'glor') { g.fillStyle = sp.ac; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; g.beginPath(); g.ellipse(444 + Math.cos(a) * 9, 32 + Math.sin(a) * 9, 7, 5, a, 0, 7); g.fill(); } g.fillStyle = sp.fg; g.font = 'italic 900 26px Georgia, serif'; g.fillText(sp.t, 444, 72, 112); } else { const w = sp.t.split(' '); w.length > 1 ? (g.fillText(w[0], 444, 36, 112), g.fillText(w.slice(1).join(' '), 444, 64, 112)) : g.fillText(sp.t, 444, 50, 112); } }
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = b.fg;
   g.font = (b.core || b.menu ? '900 54px "Arial Black", Arial, sans-serif' : '900 50px Impact, "Arial Black", sans-serif'); g.fillText(b.t, tx, 58, tw + (104 - tx));
-  g.font = 'bold 26px "Arial Narrow", Arial, sans-serif'; g.fillStyle = b.ac === b.bg ? b.fg : (b.bg === '#ffffff' || b.bg.startsWith('#f') ? b.fg : '#ffffffd0'); g.fillText(b.s, tx + 2, 90, tw + (104 - tx));
+  g.font = 'bold 26px "Arial Narrow", Arial, sans-serif'; g.fillStyle = b.ac === b.bg ? b.fg : (b.bg === '#ffffff' || b.bg.startsWith('#f') ? b.fg : '#ffffffd0'); if (b.sbg) { g.fillStyle = b.sbg; g.fillRect(tx - 2, 66, Math.min(tw + (104 - tx), g.measureText(b.s).width + 14), 32); g.fillStyle = b.sc; } else if (b.sc) g.fillStyle = b.sc; g.fillText(b.s, tx + 4, 90, tw + (104 - tx));
   return c;
 }
 
@@ -713,5 +721,19 @@ export function pCalamina(seed = 47) {
     for (let x = px; x < px + 128; x += 21.33) { g.fillStyle = 'rgba(255,252,238,.36)'; g.fillRect(x + 2, 0, 5, n); g.fillStyle = 'rgba(64,64,92,.32)'; g.fillRect(x + 13, 0, 7, n); }
     for (let k = 0; k < 2; k++) { const y0 = Rn() * n, h = 40 + Rn() * 80, cx = px + 20 + Rn() * 88; g.fillStyle = 'rgba(158,84,42,.42)'; g.beginPath(); g.ellipse(cx, y0, 16 + Rn() * 16, h / 2, 0, 0, 7); g.fill(); } }
   g.fillStyle = 'rgba(56,54,70,.5)'; g.fillRect(0, 0, 3, n); g.fillRect(128, 0, 3, n); g.fillRect(0, 126, n, 3); // sheet overlaps
+  return c;
+}
+
+// painted wall ads, faded by sun and rain (Inca Kola, Gloria, Cusqueña): one 512×576 atlas, three bands
+export function wallAds() {
+  const c = cv(512, 576), g = c.getContext('2d'), Rn = hrng(61);
+  const ad = (y, bg, f) => { g.save(); g.beginPath(); g.rect(0, y, 512, 192); g.clip(); g.fillStyle = bg; g.fillRect(0, y, 512, 192); f(y); // weathering: chalky bloom and a few peeled spots
+    g.fillStyle = 'rgba(240,232,214,.14)'; g.fillRect(0, y, 512, 192); for (let i = 0; i < 10; i++) { g.fillStyle = 'rgba(240,232,214,' + (.04 + Rn() * .08) + ')'; g.beginPath(); g.ellipse(Rn() * 512, y + Rn() * 192, 30 + Rn() * 60, 14 + Rn() * 26, Rn() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(214,200,176,.8)'; g.beginPath(); g.ellipse(Rn() * 512, y + Rn() * 192, 4 + Rn() * 12, 3 + Rn() * 8, Rn() * 3, 0, 7); g.fill(); }
+    g.restore(); };
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  ad(0, '#ffd400', y => { g.fillStyle = '#1d3f8f'; g.fillRect(0, y, 512, 14); g.fillRect(0, y + 178, 512, 14); g.font = 'italic 900 92px "Arial Black", Arial, sans-serif'; g.fillText('Inca Kola', 256, y + 92, 480); g.fillStyle = '#e30613'; g.font = 'bold 26px Arial'; g.fillText('BIEN HELADITA', 256, y + 152); });
+  ad(192, '#fdf6e3', y => { g.fillStyle = '#d7262e'; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; g.beginPath(); g.ellipse(80 + Math.cos(a) * 22, y + 96 + Math.sin(a) * 22, 18, 12, a, 0, 7); g.fill(); } g.fillStyle = '#ffd400'; g.beginPath(); g.arc(80, y + 96, 12, 0, 7); g.fill(); g.fillStyle = '#1b3f8f'; g.font = 'italic 900 96px Georgia, serif'; g.fillText('Gloria', 300, y + 90, 360); g.font = 'bold 26px Arial'; g.fillText('LECHE EVAPORADA', 300, y + 152); });
+  ad(384, '#14110c', y => { g.strokeStyle = '#d4ab52'; g.lineWidth = 6; g.strokeRect(14, y + 14, 484, 164); g.fillStyle = '#d4ab52'; g.font = 'italic 900 86px Georgia, serif'; g.fillText('Cusqueña', 256, y + 88, 460); g.font = 'bold 24px Arial'; g.fillText('CERVEZA', 256, y + 148); });
   return c;
 }

@@ -117,7 +117,7 @@ function mats(renderer) {
   M.dirt = std((X.dirt(), X.pDirt()), { nm: .8, r: .95 }); M.grass = std((X.grass(), X.pGrass()), { nm: .6, r: .95 }); M.stone = std((X.stoneBlocks(), X.pAshlar()), { nm: 1, r: .85 });
   M.conc = std(X.concrete('#9a958b'), { nm: 1.2 }); M.white = std(X.concrete('#d8d2c4'), { nm: 1 });
   // Cusco centre: painted Inca andesite base, flagstone + river-cobble streets, open balconies with turned balusters
-  M.inca = std(X.incaWall(), { nm: 1.6, r: .92 }); M.lawn = std(X.lawn(), { nm: .8, r: .95 }); M.lawn.polygonOffset = true; M.lawn.polygonOffsetFactor = -2; M.lawn.polygonOffsetUnits = -4; /* patios lie 2 cm over the slab: keep them on top at any distance */ M.cus = std(X.cuscoStreet(), { nm: 1.2, r: .75 });
+  M.inca = std(X.incaWall(), { nm: 1.6, r: .92 }); { const t = X.mkTex(X.wallAds(), { aniso: an }); M.ads = new THREE.MeshStandardMaterial({ map: t, roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); } M.lawn = std(X.lawn(), { nm: .8, r: .95 }); M.lawn.polygonOffset = true; M.lawn.polygonOffsetFactor = -2; M.lawn.polygonOffsetUnits = -4; /* patios lie 2 cm over the slab: keep them on top at any distance */ M.cus = std(X.cuscoStreet(), { nm: 1.2, r: .75 });
   { const src = X.balusters(), c = X.cv(256, 384), g = c.getContext('2d'); // one atlas, three paints (green, blue, wood): a single material for every balcony rail
     ['#3f7f5a', '#3a5cb4', '#8f5430'].forEach((col, k) => { const t = X.cv(256, 128), tg = t.getContext('2d'); tg.drawImage(src, 0, 0); tg.globalCompositeOperation = 'multiply'; tg.fillStyle = col; tg.fillRect(0, 0, 256, 128); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(src, 0, 0); g.drawImage(t, 0, k * 128); });
     const bt = T(c); M.rail = new THREE.MeshStandardMaterial({ map: bt, alphaTest: .5, roughness: .75, side: THREE.DoubleSide }); }
@@ -138,7 +138,7 @@ function mats(renderer) {
 export function buildCity(scene, renderer) {
   X.reseed(9001);
   mats(renderer); for (const k in M) if (M[k] && M[k].isMeshStandardMaterial) toon(M[k]);
-  for (const k of ['cal', 'inca']) { M[k].defines.CRISP = ''; M[k].needsUpdate = true; } // their pattern is the point (corrugations, stone joints): skip the painted flattening
+  for (const k of ['cal', 'inca', 'ads']) { M[k].defines.CRISP = ''; M[k].needsUpdate = true; } // their pattern is the point (corrugations, stone joints): skip the painted flattening
   XL = makeLines('x'); ZL = makeLines('z');
   const { AW, AH } = M.atlasInfo, Tt = X.T;
   const tileUV = (col, row) => { const u0 = (col * Tt + 3) / AW, u1 = ((col + 1) * Tt - 3) / AW, vt = 1 - (row * Tt + 3) / AH, vb = 1 - ((row + 1) * Tt - 3) / AH; return [u0, vb, u1, vb, u1, vt, u0, vt]; };
@@ -207,7 +207,7 @@ export function buildCity(scene, renderer) {
   function inRiverBand(x, z, m) { const rd = Math.abs(z - riverZ(x)); return rd < RW + m; }
 
   /* --- blocks: sidewalks + lots --- */
-  const lots = [];
+  const lots = []; let nAds = 0;
   for (const b of blocks) {
     const sp = special.get(b);
     const okBlock = lagE(b.cx, b.cz) > 1.5 && Math.hypot(b.cx - CAVE.x, b.cz - CAVE.z) > 60 && flatAt(b.x0, b.z0) && flatAt(b.x1, b.z1) && flatAt(b.x0, b.z1) && flatAt(b.x1, b.z0) && flatAt(b.cx, b.cz);
@@ -240,7 +240,7 @@ export function buildCity(scene, renderer) {
     // facades don't sit on one ruler-straight line: small setbacks, the odd gap (pasaje / callejón)
     const jit = () => z === 0 ? (R() < .25 ? rr(0, .7) : 0) : (R() < .45 ? rr(0, 1.8) : 0);
     const push = L => { if (z > 0 && !casaLot && R() < .07) return; lots.push(L); };
-    split(b.x0 + m, b.x1 - m, (a, c) => { push({ x0: a, z0: b.z0 + m + jit(), x1: c, z1: b.z0 + m + dN, f: 'n', zone: z, sp }); push({ x0: a, z0: b.z1 - m - dS, x1: c, z1: b.z1 - m - jit(), f: 's', zone: z, sp }); });
+    split(b.x0 + m, b.x1 - m, (a, c) => { push({ x0: a, z0: b.z0 + m + jit(), x1: c, z1: b.z0 + m + dN, f: 'n', zone: z, sp, bx0: b.x0 + m, bx1: b.x1 - m }); push({ x0: a, z0: b.z1 - m - dS, x1: c, z1: b.z1 - m - jit(), f: 's', zone: z, sp, bx0: b.x0 + m, bx1: b.x1 - m }); });
     split(b.z0 + m + dN, b.z1 - m - dS, (a, c) => { push({ x0: b.x0 + m + jit(), z0: a, x1: b.x0 + m + dW, z1: c, f: 'w', zone: z, sp }); push({ x0: b.x1 - m - dE, z0: a, x1: b.x1 - m - jit(), z1: c, f: 'e', zone: z, sp }); });
     if (casaLot) { spots.casaBlock = b; }
   }
@@ -281,6 +281,11 @@ export function buildCity(scene, renderer) {
     else if (st === 'ado' && R() < .3) calRoof(L, H);
     else gableRoof(L, H);
     if (portal) portalCols(L, fh0);
+    // painted wall ad on the blank side wall of a corner house in the barrios (merged per chunk: one material for all)
+    if (L.bx0 !== undefined && !core && zone >= 1 && !brick && H >= 3 && nAds < 40 && hR(mx, mz, 17) < .35) { const side = Math.abs(L.x0 - L.bx0) < .05 ? 'w' : Math.abs(L.x1 - L.bx1) < .05 ? 'e' : null;
+      if (side) { const F = faceDef(L, side), len = Math.hypot(F.B[0] - F.A[0], F.B[1] - F.A[1]), w = Math.min(len * .8, 6.2), h = w * 192 / 512, y0 = Math.min(1.1, H - h - .3), k = Math.floor(hR(mx, mz, 18) * 3);
+        if (y0 > .5) { const t0 = (len - w) / 2 / len, t1 = 1 - t0, P = t => [F.A[0] + (F.B[0] - F.A[0]) * t + F.N[0] * .04, F.A[1] + (F.B[1] - F.A[1]) * t + F.N[2] * .04], p0 = P(t0), p1 = P(t1), v0 = 1 - (k + 1) / 3, v1 = 1 - k / 3;
+          acc(mx, mz, 'ads').quad([p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y0 + h, p1[1]], [p0[0], y0 + h, p0[1]], F.N, [0, v0, 1, v0, 1, v1, 0, v1]); nAds++; } } }
   }
   function faceDef(L, f) { const { x0, z0, x1, z1 } = L; return { n: { A: [x1, z0], B: [x0, z0], N: [0, 0, -1] }, s: { A: [x0, z1], B: [x1, z1], N: [0, 0, 1] }, e: { A: [x1, z1], B: [x1, z0], N: [1, 0, 0] }, w: { A: [x0, z0], B: [x0, z1], N: [-1, 0, 0] } }[f]; }
   function facade(a, L, f, fh0, fh1, floors, row, kind) {
@@ -619,9 +624,9 @@ export function buildCity(scene, renderer) {
   for (const p of parked) { const hw = p.r ? 2.1 : .9, hd = p.r ? .9 : 2.1; addB({ x0: p.x - hw, z0: p.z - hd, x1: p.x + hw, z1: p.z + hd, h: 1.5, car: true }); }
 
   /* --- meshes from chunks --- */
-  const matOf = { lawn: M.lawn, inca: M.inca, cus: M.cus, rail: M.rail, wall: M.wall, tile: M.tile, flat: M.flat, cal: M.cal, bal: M.bal, wood: M.wood, rebar: M.rebar, ver: M.ver, cob: M.cob, asp: M.asp, dirtR: M.dirt, laja: M.laja, grassB: M.grass, stone: M.stone, conc: M.conc, shopIn: M.shopIn, shopFloor: M.shopFloor, shopCeil: M.shopCeil };
+  const matOf = { ads: M.ads, lawn: M.lawn, inca: M.inca, cus: M.cus, rail: M.rail, wall: M.wall, tile: M.tile, flat: M.flat, cal: M.cal, bal: M.bal, wood: M.wood, rebar: M.rebar, ver: M.ver, cob: M.cob, asp: M.asp, dirtR: M.dirt, laja: M.laja, grassB: M.grass, stone: M.stone, conc: M.conc, shopIn: M.shopIn, shopFloor: M.shopFloor, shopCeil: M.shopCeil };
   const meshes = [];
-  for (const c of chunks) if (c) for (const k in c) { const g = c[k].geo(); if (!g) continue; const m = new THREE.Mesh(g, matOf[k]); m.castShadow = !['rail', 'lawn', 'cus', 'ver', 'cob', 'asp', 'dirtR', 'laja', 'grassB', 'shopIn', 'shopFloor', 'shopCeil'].includes(k); m.receiveShadow = true; scene.add(m); meshes.push(m); }
+  for (const c of chunks) if (c) for (const k in c) { const g = c[k].geo(); if (!g) continue; const m = new THREE.Mesh(g, matOf[k]); m.castShadow = !['ads', 'rail', 'lawn', 'cus', 'ver', 'cob', 'asp', 'dirtR', 'laja', 'grassB', 'shopIn', 'shopFloor', 'shopCeil'].includes(k); m.receiveShadow = true; scene.add(m); meshes.push(m); }
 
   // shop furniture: shelves full of goods, a counter, a fluorescent tube (all instanced)
   if (SHOPS.length) {
