@@ -7,13 +7,13 @@ const C = c => new THREE.Color(c);
 
 // ---------- geometry builder: every part is rigidly skinned to one bone, then all merged into one mesh ----------
 class Builder {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.uv = []; this.si = []; this.sw = []; this.idx = []; this.fl = []; this.face = 0; }
   add(geo, mat4, color, bone, uvFn, bone2 = -1, w2fn = null) {
     geo = geo.index ? geo : geo; const g = geo.clone(); g.applyMatrix4(mat4);
     const P = g.attributes.position, N = g.attributes.normal, base = this.pos.length / 3, c = C(color);
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i); this.pos.push(x, y, z); this.nor.push(N.getX(i), N.getY(i), N.getZ(i));
-      this.col.push(c.r, c.g, c.b);
+      this.col.push(c.r, c.g, c.b); this.fl.push(this.face);
       const uv = uvFn ? uvFn(x, y, z) : [.01, .01]; this.uv.push(uv[0], uv[1]);
       const w2 = bone2 >= 0 && w2fn ? Math.max(0, Math.min(1, w2fn(x, y, z))) : 0;
       this.si.push(bone, bone2 >= 0 ? bone2 : 0, 0, 0); this.sw.push(1 - w2, w2, 0, 0);
@@ -23,7 +23,7 @@ class Builder {
   build() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('aFace', new THREE.Float32BufferAttribute(this.fl, 1));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
     g.setIndex(this.idx); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
@@ -65,7 +65,7 @@ function loft(B, rings, color, fwd) {
   if (fwd > 0) { const I = g.index.array; for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } }
   g.computeVertexNormals();
   const base = B.pos.length / 3, P = g.attributes.position, N = g.attributes.normal, cc = C(color);
-  for (let i = 0; i < P.count; i++) { B.pos.push(P.getX(i), P.getY(i), P.getZ(i)); B.nor.push(N.getX(i), N.getY(i), N.getZ(i)); B.col.push(cc.r, cc.g, cc.b); B.uv.push(.01, .01); B.si.push(bonesOf[i], 0, 0, 0); B.sw.push(1, 0, 0, 0); }
+  for (let i = 0; i < P.count; i++) { B.pos.push(P.getX(i), P.getY(i), P.getZ(i)); B.nor.push(N.getX(i), N.getY(i), N.getZ(i)); B.col.push(cc.r, cc.g, cc.b); B.fl.push(0); B.uv.push(.01, .01); B.si.push(bonesOf[i], 0, 0, 0); B.sw.push(1, 0, 0, 0); }
   for (const i of g.index.array) B.idx.push(base + i);
 }
 
@@ -94,7 +94,7 @@ function faceTex(look, kind) {
     if (old) { g.strokeStyle = 'rgba(90,50,35,.5)'; g.lineWidth = S * .006; g.beginPath(); g.moveTo(cx + s * w * 1.25, cy - S * .005); g.lineTo(cx + s * w * 1.55, cy + S * .01); g.stroke(); }
   }
   // nose: a soft hook and nostril
-  g.strokeStyle = ink; g.lineWidth = S * .013; g.beginPath(); g.moveTo(X(.515), Y(.44)); g.quadraticCurveTo(X(.545), Y(.33), X(.5), Y(.315)); g.stroke();
+  g.strokeStyle = ink; g.lineWidth = S * .017; g.beginPath(); g.moveTo(X(.515), Y(.44)); g.quadraticCurveTo(X(.545), Y(.33), X(.5), Y(.315)); g.stroke();
   g.lineWidth = S * .009; g.beginPath(); g.moveTo(X(.455), Y(.325)); g.quadraticCurveTo(X(.47), Y(.31), X(.485), Y(.318)); g.stroke();
   // mouth: a calm line with corners, lower-lip tick
   g.strokeStyle = '#5a2a22'; g.lineWidth = S * .015; g.beginPath(); g.moveTo(X(.42), Y(.215)); g.quadraticCurveTo(X(.5), Y(.2), X(.58), Y(.215)); g.stroke();
@@ -114,25 +114,27 @@ function folkMat(tex) {
   m.userData.u = { uShade: { value: 0 }, uDis: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; attribute float aFace; varying float vFace;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.)).xyz; vFace = aFace;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP; uniform float uShade, uDis, uT, uFlash;
+      varying vec3 vWP; varying float vFace; uniform float uShade, uDis, uT, uFlash;
       float tfH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float tfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(mix(tfH(i), tfH(i + vec3(1,0,0)), f.x), mix(tfH(i + vec3(0,1,0)), tfH(i + vec3(1,1,0)), f.x), f.y), mix(mix(tfH(i + vec3(0,0,1)), tfH(i + vec3(1,0,1)), f.x), mix(tfH(i + vec3(0,1,1)), tfH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
       .replace('#include <map_fragment>', 'vec4 tfDecal = texture2D( map, vMapUv );')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize( mix( normal, normalize( normal * .28 + vec3( 0., 0., .72 ) ), vFace * .96 ) );')
       .replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb = mix( diffuseColor.rgb, tfDecal.rgb, tfDecal.a );
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3(.01, .006, .018), uShade );`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      if (vFace > .5) gl_FragColor.rgb = max(gl_FragColor.rgb, diffuseColor.rgb * clamp(irradiance, 0., 1.4) * .62);
       if (uFlash > .001) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .96, .9), uFlash);
       if (uDis > 0.) { float n = tfN(vWP * 9.) * .75 + tfN(vWP * 23.) * .25; if (n < uDis * 1.15 - .1) discard; if (n < uDis * 1.15) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.5, 1., .9), .8); }
       if (uShade > .001) { float fr = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.);
         float sw = .55 + .45 * sin(vWP.y * 11. - uT * 4.) * sin(vWP.x * 7. + uT * 2.3);
         gl_FragColor.rgb += uShade * vec3(.12, .9, .78) * pow(fr, 2.2) * (.6 + .8 * sw) * 1.6; }`);
   };
-  m.customProgramCacheKey = () => 'toonfolk1';
+  m.customProgramCacheKey = () => 'toonfolk2';
   return m;
 }
 
@@ -173,10 +175,12 @@ export function toonBody(skinned, look = {}, kind = '') {
   // head: egg with a narrower chin
   const headShape = (x, y, z) => { const t = Math.max(0, -y); const s = 1 - .28 * t * t; return [x * s, y * (y < 0 ? 1.04 : 1), z * (1 - .12 * t * t) + (fwd * z > 0 ? .0 : 0)]; };
   const faceUV = (x, y, z) => { const lx = (x - hc.x) / hrx, ly = (y - hc.y) / hry, lz = (z - hc.z) * fwd / hrz; return lz > .05 ? [.5 + lx * .5 * .92, .5 + ly * .5 * .95] : [.01, .01]; };
+  B.face = 1;
   add(ellipsoid(hc, hrx, hry, hrz, 28, 20, headShape), skin, 'Head', (x, y, z) => { const r = faceUV(x, y, z); return [fwd > 0 ? r[0] : 1 - r[0], r[1]]; });
   // nose bump and ears
-  add(ellipsoid(hc.clone().add(V(0, -hry * .2, hrz * .92 * fwd)), .012 * u, .02 * u, .014 * u, 10, 8), skin, 'Head');
+  add(ellipsoid(hc.clone().add(V(0, -hry * .2, hrz * .9 * fwd)), .009 * u, .016 * u, .009 * u, 10, 8), skin, 'Head');
   for (const s of [-1, 1]) add(ellipsoid(hc.clone().add(V(s * hrx * .97, -hry * .05, -.006 * u * fwd)), .01 * u, .024 * u, .016 * u, 10, 8), skin, 'Head');
+  B.face = 0;
   // ---- hair ----
   const hairC = look.hairC || '#1a1512', hair = look.hair || (f ? 'long' : 'short');
   if (hair !== 'bald') {
