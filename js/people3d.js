@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SU from 'three/addons/utils/SkeletonUtils.js';
 import { toon, charToon, addHull } from './toon.js';
 import { loadGL } from './gload.js';
+import { toonBody } from './toonfolk.js';
+const FOLK = !/[?&]real\b/.test(location.search); // simple drawn bodies (default); ?real shows the old scanned models
 
 const KINDS = ['fls', 'civ_a', 'civ_b', 'civ_c', 'vip', 'pnp'];
 export const P3 = { ready: false, clips: new Map(), protos: new Map(), dog: null }; window.__P3 = P3;
@@ -246,8 +248,14 @@ export function makePerson(kind, look) {
   const mixer = new THREE.AnimationMixer(model);
   const I = { root, model, near, far, mats, bones, mixer, cur: null, curName: '', acts: {}, lod: 0, hand: bones.mixamorigRightHand, prop: null };
   outfit(I, look, kind);
+  if (FOLK) { // replace the scanned meshes with a clean drawn body on the same skeleton
+    const body = near.reduce((a, b) => b.skeleton.bones.length > a.skeleton.bones.length ? b : a);
+    const tm = toonBody(body, look || {}, kind); body.parent.add(tm);
+    for (const m of near) m.removeFromParent(); for (const m of far) m.removeFromParent();
+    near.length = 0; near.push(tm); far.length = 0; mats.length = 0; mats.push(tm.material);
+  }
   for (const m of mats) charToon(m);
-  I.hulls = near.map(m => addHull(m, undefined, [nbb.min.y, nbb.max.y - nbb.min.y])).filter(Boolean); // ink contour all round, face included, like a drawn character
+  I.hulls = near.map(m => addHull(m, undefined, FOLK ? undefined : [nbb.min.y, nbb.max.y - nbb.min.y])).filter(Boolean); // ink contour all round, face included, like a drawn character
   const gear = []; model.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.userData.isHull) gear.push(o); });
   for (const o of gear) { toon(o.material); if (!o.material.transparent) addHull(o); }
   I.gear = gear;
