@@ -673,14 +673,23 @@ export function buildCity(scene, renderer) {
     const SM = X.BRANDS.map(b => new THREE.MeshStandardMaterial({ map: X.mkTex(X.signCanvas(b)), roughness: .6, emissive: 0xffffff, emissiveIntensity: .12, emissiveMap: null }));
     for (const m of SM) m.emissiveMap = m.map;
     const sg = new THREE.PlaneGeometry(1, 1);
-    const BI = X.BRANDS.map((b, i) => i), BOD = BI.filter(i => X.BRANDS[i].bod), OTH = BI.filter(i => !X.BRANDS[i].bod);
-    SHOPS.forEach((sh, i) => { const bi = sh.reja ? BOD[(i * 5 + 1) % BOD.length] : OTH[(i * 7 + 3) % OTH.length]; const m = new THREE.Mesh(sg, SM[bi]); const w = Math.min(3.4, sh.w * .95);
+    const BI = X.BRANDS.map((b, i) => i), BOD = BI.filter(i => X.BRANDS[i].bod), CORP = BI.filter(i => X.BRANDS[i].core), LOC = BI.filter(i => !X.BRANDS[i].bod && !X.BRANDS[i].core); let nCorp = 0, nLoc = 0; // running counters: every brand comes round in turn
+    SHOPS.forEach((sh, i) => { const corp = !sh.reja && (inCore(sh.ox, sh.oz) ? i % 4 !== 3 : zoneOf(sh.ox, sh.oz) === 0 ? i % 3 === 0 : i % 7 === 0), bi = sh.reja ? BOD[(i * 5 + 1) % BOD.length] : corp ? CORP[(nCorp++ * 5 + 1) % CORP.length] : LOC[(nLoc++ * 5 + 2) % LOC.length]; /* banks, pharmacies, phone shops in the centre; local trades in the barrios */ const m = new THREE.Mesh(sg, SM[bi]); const w = Math.min(3.4, sh.w * .95);
       m.scale.set(w, w * 112 / 512, 1); m.position.set(sh.ox - sh.nx * .07, sh.y + sh.oh + w * 112 / 1024 + .06, sh.oz - sh.nz * .07);
       m.lookAt(m.position.x - sh.nx, m.position.y, m.position.z - sh.nz); scene.add(m); sh.brand = X.BRANDS[bi]; });
+    // big stores (supermarkets, home centres): one wide sign over the ground floor of a long front facing an avenue, spread out over the city
+    { const BG = X.BIGS.map(b => new THREE.MeshStandardMaterial({ map: X.mkTex(X.bigSignCanvas(b)), roughness: .6, emissive: 0xffffff, emissiveIntensity: .1 })), used = [], sg2 = new THREE.PlaneGeometry(1, 1);
+      const avenue = (x, z) => XL.some(L => L.w >= 14 && Math.abs(x - L.c) < L.w / 2) || ZL.some(L => L.w >= 14 && Math.abs(z - L.c) < L.w / 2);
+      for (const F of fronts) { if (used.length >= 8) break; const mx = (F.A[0] + F.B[0]) / 2, mz = (F.A[1] + F.B[1]) / 2, len = Math.hypot(F.B[0] - F.A[0], F.B[1] - F.A[1]);
+        if (len < 9 || F.portal || F.zone > 1 || F.brick || inCore(mx, mz) || !avenue(mx + F.nx * 4, mz + F.nz * 4)) continue;
+        if (used.some(u => Math.hypot(u[0] - mx, u[1] - mz) < 170) || SHOPS.some(q => Math.hypot(q.ox - mx, q.oz - mz) < len / 2 + 1)) continue;
+        const w = Math.min(7, len * .8), h = w * 192 / 1024, m = new THREE.Mesh(sg2, BG[used.length % BG.length]); m.scale.set(w, h, 1);
+        m.position.set(mx + F.nx * .07, F.fh0 - h / 2 - .05, mz + F.nz * .07); m.lookAt(m.position.x + F.nx, m.position.y, m.position.z + F.nz); scene.add(m); used.push([mx, mz]); }
+      spots.bigStores = used; }
     // sidewalk A-frame chalkboards with the day's menu in front of eateries (and some other shops: "hay menú")
     const MK = Object.keys(X.MENUS), MM = MK.map((k, j) => new THREE.MeshStandardMaterial({ map: X.mkTex(X.menuCanvas(X.MENUS[k], j)), roughness: .95 })), wood = new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: .9 });
     const pg = new THREE.BoxGeometry(.62, .95, .03), lg = new THREE.BoxGeometry(.04, .98, .04); let nb = 0;
-    SHOPS.forEach(sh => { const k = MK.includes(sh.brand.t) ? sh.brand.t : ((sh.k * 13 + 5) % 4 === 0 && !sh.reja ? 'menu' : null); if (!k) return;
+    SHOPS.forEach(sh => { const k = MK.includes(sh.brand.menu || sh.brand.t) ? (sh.brand.menu || sh.brand.t) : ((sh.k * 13 + 5) % 4 === 0 && !sh.reja ? 'menu' : null); if (!k) return;
       const off = ((sh.k % 2) ? 1 : -1) * Math.min(1.6, sh.w * .5 + .1), x = sh.ox - sh.nx * 1.15 + sh.ux * off, z = sh.oz - sh.nz * 1.15 + sh.uz * off, y = sh.y;
       const G = new THREE.Group(); G.position.set(x, y, z); G.rotation.y = Math.atan2(-sh.nx, -sh.nz) + ((sh.k % 3) - 1) * .25; const mat = [wood, wood, wood, wood, MM[MK.indexOf(k)], wood];
       for (const sd of [1, -1]) { const p = new THREE.Mesh(pg, mat); p.position.set(0, .46, sd * .17); p.rotation.x = sd * .19; if (sd < 0) p.rotation.y = Math.PI; p.castShadow = true; G.add(p);

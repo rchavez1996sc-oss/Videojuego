@@ -458,15 +458,29 @@ export function towerFace(belfry) {
   return c;
 }
 
-/* ---------- shop sign boards (Peruvian-style businesses; brand names are invented, colour schemes typical of the street) ---------- */
+/* ---------- shop sign boards ----------
+   Real Peruvian brands (names and brand colours; the marks are simplified shapes drawn here, no logo files) where the user asked for them:
+   banks' agents, pharmacies, convenience stores and phone companies go in the centre (core), chicken chains and the neighbourhood trades
+   everywhere, and bodegas keep their own names with a drinks sponsor strip, as they do on Peruvian streets. */
 export const BRANDS = [
-  { t: 'AGENTE', s: 'BANCO ANDINO', bg: '#0a3b8c', fg: '#ffffff', ac: '#ff7a00', mark: 'arrows' },
-  { t: 'AGENTE', s: 'INTERANDES', bg: '#00a651', fg: '#ffffff', ac: '#0a3a7a', mark: 'ring' },
-  { t: 'AGENTE', s: 'CAJA SIERRA', bg: '#c8102e', fg: '#ffffff', ac: '#ffd100', mark: 'coin' },
-  { t: 'TUMBO', s: 'MARKET · 24 H', bg: '#5b2c83', fg: '#ffd23f', ac: '#ffffff', mark: 'leaf' },
+  { t: 'BCP', s: 'AGENTE BCP', bg: '#002a8d', fg: '#ffffff', ac: '#ff7800', mark: 'chev', core: 1 },
+  { t: 'Interbank', s: 'AGENTE INTERBANK', bg: '#05be50', fg: '#ffffff', ac: '#0039a6', mark: 'ring', core: 1 },
+  { t: 'BBVA', s: 'AGENTE BBVA', bg: '#004481', fg: '#ffffff', ac: '#2dcccd', mark: 'none', core: 1 },
+  { t: 'Scotiabank', s: 'AGENTE', bg: '#ec111a', fg: '#ffffff', ac: '#ffffff', mark: 'sc', core: 1 },
+  { t: 'Banco de la Nación', s: 'AGENTE MULTIRED', bg: '#ffffff', fg: '#c8102e', ac: '#c8102e', mark: 'coin', core: 1 },
+  { t: 'Western Union', s: 'ENVÍOS DE DINERO', bg: '#ffdd00', fg: '#000000', ac: '#000000', mark: 'none', core: 1 },
+  { t: 'Inkafarma', s: 'BOTICA · 24 HORAS', bg: '#0a4ea2', fg: '#ffffff', ac: '#e30613', mark: 'cross', core: 1 },
+  { t: 'Mifarma', s: 'BOTICA', bg: '#00a650', fg: '#ffffff', ac: '#ffffff', mark: 'cross', core: 1 },
+  { t: 'Tambo+', s: 'ABIERTO 24 HORAS', bg: '#5b2c83', fg: '#ffd200', ac: '#ffd200', mark: 'plus', core: 1 },
+  { t: 'OXXO', s: '', bg: '#e30613', fg: '#ffffff', ac: '#ffd200', mark: 'oxxo', core: 1 },
+  { t: 'movistar', s: 'TIENDA', bg: '#019df4', fg: '#ffffff', ac: '#5bc500', mark: 'mv', core: 1 },
+  { t: 'Claro', s: 'TIENDA', bg: '#da291c', fg: '#ffffff', ac: '#ffffff', mark: 'rays', core: 1 },
+  { t: 'entel', s: 'TIENDA', bg: '#0154a0', fg: '#ffffff', ac: '#ff7900', mark: 'dot', core: 1 },
+  { t: 'Mass', s: 'PRECIOS BAJOS', bg: '#ffd200', fg: '#e30613', ac: '#e30613', mark: 'none', core: 1 },
+  { t: "Norky's", s: 'POLLOS Y PARRILLAS', bg: '#d71920', fg: '#ffd200', ac: '#ffd200', mark: 'flame', menu: 'POLLERÍA' },
+  { t: 'Rokys', s: 'POLLOS · PARRILLAS', bg: '#c8102e', fg: '#ffffff', ac: '#ffd200', mark: 'flame', menu: 'POLLERÍA' },
   { t: 'POLLERÍA', s: 'EL REY DEL CARBÓN', bg: '#b3261e', fg: '#ffe08a', ac: '#ffffff', mark: 'flame' },
   { t: 'CHIFA', s: 'LUNG WAH', bg: '#9e1b1b', fg: '#f6c445', ac: '#f6c445', mark: 'circle' },
-  { t: 'BOTICA', s: 'SALUD ANDINA', bg: '#ffffff', fg: '#0b7a3e', ac: '#0b7a3e', mark: 'cross' },
   { t: 'CEVICHERÍA', s: 'EL MUELLE', bg: '#0f6fa8', fg: '#ffffff', ac: '#ffd23f', mark: 'fish' },
   { t: 'PICANTERÍA', s: 'DOÑA JUSTA', bg: '#e8d7b0', fg: '#7a2a12', ac: '#c0392b', mark: 'flame' },
   { t: 'RECARGAS', s: 'PAGO DE SERVICIOS', bg: '#ffd400', fg: '#1a1a1a', ac: '#e3001b', mark: 'phone' },
@@ -476,13 +490,28 @@ export const BRANDS = [
   { t: 'FERRETERÍA', s: 'EL CONSTRUCTOR', bg: '#1f2a44', fg: '#ffcc00', ac: '#ffcc00', mark: 'ring' },
   { t: 'INTERNET', s: 'IMPRESIONES · S/ 1', bg: '#13a6c9', fg: '#ffffff', ac: '#0b3b5a', mark: 'phone' },
   { t: 'LICORERÍA', s: 'EL CHATO', bg: '#2b1b12', fg: '#f1c27d', ac: '#c0392b', mark: 'circle' },
-  { t: 'BODEGA', s: 'DOÑA ROSA', bg: '#e30613', fg: '#ffffff', ac: '#ffd400', mark: 'circle', bod: 1 },
-  { t: 'BODEGA', s: 'EL CHINITO', bg: '#ffd400', fg: '#c0141c', ac: '#c0141c', mark: 'coin', bod: 1 },
-  { t: 'MINIMARKET', s: 'SAN JUAN', bg: '#0b4fa0', fg: '#ffffff', ac: '#ffd400', mark: 'leaf', bod: 1 },
-  { t: 'BODEGA', s: 'LUCHITO', bg: '#ffffff', fg: '#c0141c', ac: '#1d4fa8', mark: 'circle', bod: 1 },
-  { t: 'BODEGA', s: 'SANTA ROSITA', bg: '#f28c00', fg: '#ffffff', ac: '#6a1b0a', mark: 'coin', bod: 1 },
-  { t: 'BODEGA', s: 'MI CAUSA', bg: '#2a8a3a', fg: '#ffffff', ac: '#ffd400', mark: 'leaf', bod: 1 },
+  { t: 'BODEGA', s: 'DOÑA ROSA', bg: '#ffffff', fg: '#c0141c', ac: '#1d4fa8', mark: 'circle', bod: 1, sp: 'inca' },
+  { t: 'BODEGA', s: 'EL CHINITO', bg: '#ffd400', fg: '#c0141c', ac: '#c0141c', mark: 'coin', bod: 1, sp: 'cris' },
+  { t: 'MINIMARKET', s: 'SAN JUAN', bg: '#0b4fa0', fg: '#ffffff', ac: '#ffd400', mark: 'leaf', bod: 1, sp: 'cusq' },
+  { t: 'BODEGA', s: 'LUCHITO', bg: '#ffffff', fg: '#c0141c', ac: '#1d4fa8', mark: 'circle', bod: 1, sp: 'pils' },
+  { t: 'BODEGA', s: 'SANTA ROSITA', bg: '#f28c00', fg: '#ffffff', ac: '#6a1b0a', mark: 'coin', bod: 1, sp: 'inca' },
+  { t: 'BODEGA', s: 'MI CAUSA', bg: '#2a8a3a', fg: '#ffffff', ac: '#ffd400', mark: 'leaf', bod: 1, sp: 'cusq' },
 ];
+// drinks sponsors painted on the right of bodega signs
+const SPONSORS = { inca: { t: 'Inca Kola', bg: '#ffd400', fg: '#1d3f8f', ac: '#e30613' }, cusq: { t: 'Cusqueña', bg: '#14110c', fg: '#d4ab52', ac: '#d4ab52' }, cris: { t: 'Cristal', bg: '#e30613', fg: '#ffffff', ac: '#1d3f8f' }, pils: { t: 'Pilsen Callao', bg: '#00703c', fg: '#ffffff', ac: '#e30613' } };
+// big stores: a wide sign over the front of a building facing an avenue
+export const BIGS = [
+  { t: 'plazaVea', s: 'SUPERMERCADO', bg: '#e30613', fg: '#ffffff', ac: '#ffd200' },
+  { t: 'Tottus', s: 'HIPERMERCADO', bg: '#3aaa35', fg: '#ffffff', ac: '#ffffff' },
+  { t: 'Promart', s: 'HOMECENTER', bg: '#f47920', fg: '#ffffff', ac: '#ffffff' },
+  { t: 'Mass', s: 'PRECIOS BAJOS TODOS LOS DÍAS', bg: '#ffd200', fg: '#e30613', ac: '#e30613' },
+];
+export function bigSignCanvas(b) {
+  const c = cv(1024, 192), g = c.getContext('2d'); g.fillStyle = b.bg; g.fillRect(0, 0, 1024, 192); g.fillStyle = b.ac; g.fillRect(0, 176, 1024, 16);
+  g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 8; g.strokeRect(4, 4, 1016, 184);
+  g.fillStyle = b.fg; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = '900 104px "Arial Black", Impact, sans-serif'; g.fillText(b.t, 512, 118, 960);
+  g.font = 'bold 34px Arial, sans-serif'; g.fillText(b.s, 512, 162, 900); return c;
+}
 // chalk menus for the sidewalk A-frames in front of eateries (sierra food)
 export const MENUS = {
   menu: { t: 'MENÚ', sub: 'Entrada + segundo + refresco  S/ 9', l: [['Caldo de gallina'], ['Sopa de quinua'], ['Chicharrón con mote'], ['Trucha frita'], ['Adobo arequipeño'], ['Rocoto relleno', 'S/ 12'], ['Chicha de jora']] },
@@ -519,12 +548,22 @@ export function signCanvas(b) {
   else if (b.mark === 'flame') { g.beginPath(); g.moveTo(0, -32); g.bezierCurveTo(26, -6, 22, 26, 0, 30); g.bezierCurveTo(-22, 26, -26, -2, -6, -12); g.bezierCurveTo(-4, 0, 4, 4, 0, -32); g.fill(); }
   else if (b.mark === 'cross') { g.fillRect(-10, -30, 20, 60); g.fillRect(-30, -10, 60, 20); }
   else if (b.mark === 'fish') { g.beginPath(); g.ellipse(-4, 0, 24, 14, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(16, 0); g.lineTo(32, -14); g.lineTo(32, 14); g.closePath(); g.fill(); }
+  else if (b.mark === 'chev') { g.beginPath(); g.moveTo(-22, -28); g.lineTo(10, 0); g.lineTo(-22, 28); g.lineTo(-6, 28); g.lineTo(26, 0); g.lineTo(-6, -28); g.closePath(); g.fill(); }
+  else if (b.mark === 'sc') { g.beginPath(); g.arc(0, 0, 28, 0, 7); g.fill(); g.fillStyle = b.bg; g.font = 'bold 40px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('S', 0, 3); }
+  else if (b.mark === 'plus') { g.fillRect(-9, -28, 18, 56); g.fillRect(-28, -9, 56, 18); }
+  else if (b.mark === 'oxxo') { g.fillRect(-58, -44, 512, 12); g.fillRect(-58, 34, 512, 12); }
+  else if (b.mark === 'mv') { g.lineWidth = 10; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-28, 20); g.quadraticCurveTo(-24, -24, -12, -6); g.quadraticCurveTo(0, 18, 12, -6); g.quadraticCurveTo(24, -24, 28, 20); g.stroke(); }
+  else if (b.mark === 'rays') { for (let k = 0; k < 3; k++) { g.save(); g.rotate(-.5 + k * .5); g.fillRect(-4, -34, 8, 18); g.restore(); } g.beginPath(); g.arc(0, 8, 12, 0, 7); g.fill(); }
+  else if (b.mark === 'dot') { g.beginPath(); g.arc(0, 0, 18, 0, 7); g.fill(); }
+  else if (b.mark === 'none') { }
   else if (b.mark === 'phone') { g.fillRect(-15, -30, 30, 60); g.fillStyle = b.bg; g.fillRect(-10, -22, 20, 36); }
   else { g.beginPath(); g.arc(0, 0, 26, 0, 7); g.fill(); }
   g.restore();
+  const sp = b.sp && SPONSORS[b.sp], tw = sp ? 260 : 392, tx = b.mark === 'none' ? 24 : b.mark === 'oxxo' ? 170 : 104;
+  if (sp) { g.fillStyle = sp.bg; g.fillRect(384, 8, 120, 92); g.fillStyle = sp.ac; g.fillRect(384, 84, 120, 8); g.fillStyle = sp.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 900 24px "Arial Black", Arial, sans-serif'; const w = sp.t.split(' '); w.length > 1 ? (g.fillText(w[0], 444, 36, 112), g.fillText(w.slice(1).join(' '), 444, 64, 112)) : g.fillText(sp.t, 444, 50, 112); }
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = b.fg;
-  g.font = '900 50px Impact, "Arial Black", sans-serif'; g.fillText(b.t, 104, 58, 392);
-  g.font = 'bold 26px "Arial Narrow", Arial, sans-serif'; g.fillStyle = b.ac === b.bg ? b.fg : (b.bg === '#ffffff' || b.bg.startsWith('#f') ? b.fg : '#ffffffd0'); g.fillText(b.s, 106, 90, 392);
+  g.font = (b.core || b.menu ? '900 54px "Arial Black", Arial, sans-serif' : '900 50px Impact, "Arial Black", sans-serif'); g.fillText(b.t, tx, 58, tw + (104 - tx));
+  g.font = 'bold 26px "Arial Narrow", Arial, sans-serif'; g.fillStyle = b.ac === b.bg ? b.fg : (b.bg === '#ffffff' || b.bg.startsWith('#f') ? b.fg : '#ffffffd0'); g.fillText(b.s, tx + 2, 90, tw + (104 - tx));
   return c;
 }
 
