@@ -34,7 +34,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying float vBY; varying vec3 vWP; varying vec3 vHP;
-      float p3ln(float d, float w, float aa) { return (1. - smoothstep(w - aa, w + aa, d)) * clamp(1.6 * w / aa, 0., 1.); }
+      float p3ln(float d, float w, float aa) { float ww = max(w, aa * .75); return 1. - smoothstep(ww - aa, ww + aa, d); } /* strokes keep at least ~1.5 px instead of fading to a grey smear */
       uniform vec4 uHair, uHair2; uniform vec3 uHairC; uniform float uIsHair; uniform vec4 uFace, uFace2; uniform vec3 uEyeC; uniform sampler2D uMask; uniform float uMode, uTone, uShade, uDis, uT, uFlash; uniform vec3 uTop, uBot, uSkin; uniform float uSkinRef;
       float p3h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float p3n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -47,7 +47,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
         vec3 body = mix( sharp, soft, .62 );
         // face: one plain skin colour, with only the strongest dark features (eyes, brows, lips) kept as drawn lines
         float dl = dot( sharp - flt, vec3( .3, .59, .11 ) ) / max( dot( flt, vec3( .3, .59, .11 ) ), .02 );
-        vec3 face = mix( mix( flt, soft, .2 ), sharp, smoothstep( .22, .45, abs( dl ) ) );
+        vec3 face = mix( flt, soft, .15 ) + 0. * dl; /* the scan's own eyes/brows/lips are dropped: they doubled the drawn features */
         diffuseColor.rgb = mix( body, face, smoothstep( .84, .875, vBY ) ); }
       #endif
       #ifdef USE_MAP
@@ -57,6 +57,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
 #define P3M 0.
 #define P3MB 0.
 #endif
+float p3FG = 0.; vec3 p3FC = vec3(0.);
 { vec3 src = pow(diffuseColor.rgb, vec3(1./2.2)), h = p3hsv(src); float l = dot(src, vec3(.3, .59, .11));
         float cl = uMode > 1.5 ? (1. - smoothstep(.3, .45, h.z)) * (1. - smoothstep(.45, .6, h.y)) : uMode > .5 ? step(.32, P3MB) : 0.;
         cl *= step(vBY, .855) * step(.065, vBY);
@@ -82,7 +83,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
             vec3 base = uSkin * .95; float ex = abs(fx) - uFace2.y;
             // drawn eye: a dark oval under a bold upper lid stroke that flicks out at the outer corner; one small catch-light
             // normal drawn eyes: almond with white, coloured iris + pupil + catch-light, bold upper lid, soft lower lid
-            float aa = max(fwidth(fy) * .75, .002), far = smoothstep(.009, .022, aa); // pixel size in face units: thin strokes fade instead of aliasing
+            float aa = max(fwidth(fy) * .75, .002), far = smoothstep(.024, .05, aa); // pixel size in face units: thin strokes fade instead of aliasing
             float W = .15, q = clamp(1. - (ex / W) * (ex / W), 0., 1.), ey = fy + .005;
             float yU = .072 * pow(q, .8), yL = -.046 * pow(q, .9), inE = step(abs(ex), W) * smoothstep(-aa, aa, yU - ey) * smoothstep(-aa, aa, ey - yL) * (1. - far);
             float ir = length(vec2(ex + .004, ey - .004)), iris = (1. - smoothstep(.05 - aa, .05 + aa, ir)) * inE, pup = (1. - smoothstep(.022 - aa, .022 + aa, ir)) * inE; float dot0 = (1. - smoothstep(.045, .075, length(vec2(ex * .8, ey)))) * far;
@@ -105,7 +106,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
             fc = mix(fc, vec3(.96, .94, .9), inE); fc = mix(fc, uEyeC * 1.15 + .04, iris); fc = mix(fc, vec3(.02), pup); fc = mix(fc, vec3(1.), hl);
             fc = mix(fc, ink, clamp(lid, 0., 1.)); fc = mix(fc, ink, low); fc = mix(fc, mix(uEyeC, ink, .5), dot0);
             fc = mix(fc, ink, lip); fc = mix(fc, ink, mouth * (1. - far * .6));
-            diffuseColor.rgb = mix(diffuseColor.rgb, fc, gate); } }
+            diffuseColor.rgb = mix(diffuseColor.rgb, fc, gate); p3FG = gate; p3FC = fc; } }
         if (uIsHair > .5 && uFace.w > 0.) { vec3 fd = vHP - uFace.xyz; float fx = fd.x / uFace.w, fy = fd.y / uFace.w, fz = fd.z * uFace2.x / uFace.w; if (fz > .2 && fy < .32 && abs(fx) < .75) discard; } // the model's own lash and brow cards: the drawn face has its own
         if (uIsHair > .5) { float hl = .4;
         #ifdef USE_MAP
@@ -114,8 +115,9 @@ function dress(mat, mask, look, geo, dark, bbox) {
         diffuseColor.rgb = uHairC * (.9 + .25 * smoothstep(.2, .7, hl)); }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.01, .006, .018), uShade); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { float hd = smoothstep(.83, .87, vBY); if (hd > 0.) { vec3 fn = nonPerturbedNormal * .5 + vec3(0., 0., .5); fn = fn / max(length(fn), .05); normal = normalize(mix(normal, fn, hd * .85) + vec3(0., 0., 1e-3)); } }`)
+      { float hd = smoothstep(.83, .87, vBY); if (hd > 0.) { vec3 fn = nonPerturbedNormal * .28 + vec3(0., 0., .72); fn = fn / max(length(fn), .05); normal = normalize(mix(normal, fn, hd * .96) + vec3(0., 0., 1e-3)); /* the face takes one even light, like a drawn character: no hard terminator across it */ } }`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      if (p3FG > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, max(gl_FragColor.rgb, p3FC * clamp(irradiance, 0., 1.4) * .62), p3FG); /* faces never sink into a dark smudge: a floor from the sky light keeps the drawn features legible, darker and bluer at night */
       if (uFlash > .001) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .96, .9), uFlash);
       if (uDis > 0.) { float n = p3n(vWP * 9.) * .75 + p3n(vWP * 23.) * .25; float k = uDis * 1.15 - (vWP.y - floor(vWP.y)) * .0;
         if (n < k) discard; gl_FragColor.rgb += vec3(.3, 1., .85) * 3. * (1. - smoothstep(0., .07, n - k)); }
@@ -123,7 +125,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
         float sw = .55 + .45 * sin(vWP.y * 11. - uT * 4.) * sin(vWP.x * 7. + uT * 2.3);
         gl_FragColor.rgb += uShade * vec3(.12, .9, .78) * pow(fr, 2.2) * (.6 + .8 * sw) * 1.6; }`);
   };
-  m.customProgramCacheKey = () => 'p3dress19';
+  m.customProgramCacheKey = () => 'p3dress21';
   m.envMapIntensity = .55;
   return m;
 }
