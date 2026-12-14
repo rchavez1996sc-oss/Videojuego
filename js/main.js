@@ -184,7 +184,7 @@ const { lamps, pools, tanks, trees, shrubs, fires, parked, benches, spots } = CT
 let LAMPK = 1, DAY = 0, skyTex = null, envTex = null;
 const SUNDIR = new THREE.Vector3(.467, .815, .344).normalize(), NIGHTDIR = MOONDIR.clone();
 const TOD_N = { exp: 1.15, fog: 0x0d1424, fd: .0021, bg: 0x05070c, hs: 0x5068a0, hg: 0x2a2018, hi: .75, lc: 0x9fb4e8, li: .85, bl: .6, bt: .92, wall: .85, lh: 3 };
-const TOD_D = { exp: .92, fog: 0xb4c2d2, fd: .0007, bg: 0x9fb8d4, hs: 0xcfe0f4, hg: 0x7a6a52, hi: 1.05, lc: 0xfff0d8, li: 3.1, bl: .18, bt: .98, wall: .05, lh: .25 };
+const TOD_D = { exp: .92, fog: 0xb4c2d2, fd: .0007, bg: 0x9fb8d4, hs: 0xb4ccf4, hg: 0x9a8670, hi: 1.45, lc: 0xfff0d8, li: 3.1, bl: .18, bt: .98, wall: .05, lh: .25 };
 function loadDayAssets() {
   if (skyTex) return Promise.resolve();
   const tl = new THREE.TextureLoader();

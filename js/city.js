@@ -109,7 +109,7 @@ function mats(renderer) {
   M.wall = new THREE.MeshStandardMaterial({ map: at, emissiveMap: ae, emissive: 0xffffff, emissiveIntensity: .85, normalMap: an2, roughness: .92, side: THREE.DoubleSide });
   const T = (c, o = {}) => { const t = X.mkTex(c, { rep: true, aniso: an, ...o }); return t; };
   const std = (c, o = {}) => { const m = new THREE.MeshStandardMaterial({ map: T(c), roughness: o.r ?? .9, metalness: o.m ?? 0, side: THREE.DoubleSide }); if (o.nm) { m.normalMap = T(X.normalMap(c, o.nm), { srgb: false }); } if (o.color) m.color.set(o.color); return m; };
-  M.tile = std((X.roofTiles(), X.pTiles()), { nm: 1.2, r: .8 }); M.cal = std(X.calamina(), { nm: 2, r: .5, m: .4 }); M.flat = std(X.concrete('#7d7a73'), { nm: 1.5 });
+  M.tile = std((X.roofTiles(), X.pTiles()), { nm: 1.2, r: .8 }); M.cal = std((X.calamina(), X.pCalamina()), { nm: .8, r: .6, m: .1 }); M.flat = std(X.concrete('#7d7a73'), { nm: 1.5 });
   M.bal = std(X.balcon(), { nm: 1.5, r: .8 }); M.wood = std((X.wood('#4a2e1a'), X.pWood('#5a3a24')), { nm: .6 });
   M.rebar = new THREE.MeshStandardMaterial({ color: 0x6a3a22, roughness: .7, metalness: .5 });
   const cob = (X.cobble(), X.pCobble()), asp = X.asphalt(), ver = (X.vereda(), X.pFlags()); // old generators still run: they advance the shared random sequence the street grid depends on
@@ -138,6 +138,7 @@ function mats(renderer) {
 export function buildCity(scene, renderer) {
   X.reseed(9001);
   mats(renderer); for (const k in M) if (M[k] && M[k].isMeshStandardMaterial) toon(M[k]);
+  for (const k of ['cal', 'inca']) { M[k].defines.CRISP = ''; M[k].needsUpdate = true; } // their pattern is the point (corrugations, stone joints): skip the painted flattening
   XL = makeLines('x'); ZL = makeLines('z');
   const { AW, AH } = M.atlasInfo, Tt = X.T;
   const tileUV = (col, row) => { const u0 = (col * Tt + 3) / AW, u1 = ((col + 1) * Tt - 3) / AW, vt = 1 - (row * Tt + 3) / AH, vb = 1 - ((row + 1) * Tt - 3) / AH; return [u0, vb, u1, vb, u1, vt, u0, vt]; };

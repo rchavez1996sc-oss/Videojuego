@@ -10,7 +10,7 @@ const C = THREE.ShaderChunk;
   if (i >= 0) C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.slice(0, i + a.length) +
     '\n\t#ifdef TOON\n\t#ifdef CHAR\n\tdotNL = smoothstep( 0.03, 0.16, dotNL );\n\t#else\n\tdotNL = smoothstep( 0.0, 0.07, dotNL ) * ( 0.58 + 0.42 * smoothstep( 0.3, 0.42, dotNL ) );\n\t#endif\n\t#endif\n' +
     C.lights_physical_pars_fragment.slice(i + a.length);
-  C.map_fragment = C.map_fragment.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `#if defined( TOON ) && !defined( CHAR )
+  C.map_fragment = C.map_fragment.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `#if defined( TOON ) && !defined( CHAR ) && !defined( CRISP )
 	vec4 sampledDiffuseColor = mix( texture2D( map, vMapUv, 6.0 ), mix( texture2D( map, vMapUv, 1.6 ), texture2D( map, vMapUv ), 0.35 ), 0.62 ); // painted: large-scale stains and grain flattened toward the surface's own colour
 	#else
 	vec4 sampledDiffuseColor = texture2D( map, vMapUv );

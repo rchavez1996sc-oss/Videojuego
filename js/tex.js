@@ -88,9 +88,9 @@ function wall(g, x, y, row, ground) {
     g.fillStyle = r.c; g.fillRect(x, y, T, T);
     blotch(g, x, y, T, T, 30, 8, 46, st === 'ado' ? .09 : .06);
     speckle(g, x, y, T, T, 700, .12, .06, 1.6);
-    if (st === 'ado') for (let i = 0; i < 2; i++) { const pw = rr(30, 70), ph = rr(18, 44), px = x + rr(6, T - pw - 6), py = y + rr(20, T - ph - 30); g.save(); g.beginPath(); g.ellipse(px + pw / 2, py + ph / 2, pw / 2, ph / 2, rr(-.3, .3), 0, 7); g.clip(); adobeBricks(g, px - 20, py - 10, pw + 40, ph + 20); g.restore(); g.strokeStyle = 'rgba(60,40,25,.35)'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(px + pw / 2, py + ph / 2, pw / 2, ph / 2, 0, 0, 7); g.stroke(); }
+    if (st === 'ado') for (let i = 0; i < 2; i++) { const pw = rr(30, 70), ph = rr(18, 44); rr(6, T - pw - 6); rr(20, T - ph - 30); rr(-.3, .3); adobeBricks(cv(1, 1).getContext('2d'), 0, 0, pw + 40, ph + 20); } // exposed-adobe patches no longer drawn (the same tile repeats on every bay, so they read as rows of dark ovals); the draws stay so the city's random sequence is unchanged
   }
-  for (let i = 0; i < 6; i++) { const sx = x + R() * T, len = rr(18, T * .75), gr = g.createLinearGradient(0, y, 0, y + len); gr.addColorStop(0, 'rgba(45,38,30,.22)'); gr.addColorStop(1, 'rgba(45,38,30,0)'); g.fillStyle = gr; g.fillRect(sx, y, rr(2, 8), len); }
+  for (let i = 0; i < 6; i++) { const sx = x + R() * T, len = rr(18, T * .75), gr = g.createLinearGradient(0, y, 0, y + len); gr.addColorStop(0, 'rgba(45,38,30,.07)'); gr.addColorStop(1, 'rgba(45,38,30,0)'); g.fillStyle = gr; g.fillRect(sx, y, rr(2, 8), len); }
   // cracks
   g.strokeStyle = 'rgba(40,30,22,.35)'; g.lineWidth = 1; for (let i = 0; i < 2; i++) { let cx = x + R() * T, cy = y + R() * T; g.beginPath(); g.moveTo(cx, cy); for (let k = 0; k < 5; k++) { cx += rr(-8, 8); cy += rr(4, 12); g.lineTo(cx, cy); } g.stroke(); }
   if (ground) { // zocalo
@@ -201,7 +201,7 @@ export function buildAtlas() {
         else if (col === 3 || col === 4) shop(g, ge, x, y, row, col === 4);
         else if (col === 6 || col === 7) win(g, ge, x + (T - ww) / 2, y + T * .26, ww, wh * (st === 'col' ? 1.15 : 1), { ...o, reja: false, lit: col === 7 });
         else if (col === 9) graffiti(g, x, y);
-        else if (col === 5 && R() < .5) { g.fillStyle = '#6a6a66'; g.fillRect(x + T * .7, y + T * .45, 22, 28); g.fillStyle = '#ddd'; g.fillRect(x + T * .7 + 5, y + T * .45 + 6, 12, 7); }
+        else if (col === 5 && R() < .5) { /* (meter box removed: repeated on every bay) */ }
         if (col === 8 && brick && R() < .5) { g.fillStyle = '#0d0f14'; g.fillRect(x + 14, y + 18, T - 28, T - 24); g.strokeStyle = '#6a4a3a'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(x + 20 + i * 30, y + 18); g.lineTo(x + 20 + i * 30, y - 2); g.stroke(); } }
         // cables
         if (R() < .35) { g.strokeStyle = 'rgba(10,10,10,.7)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y + rr(10, 40)); g.quadraticCurveTo(x + T / 2, y + rr(40, 70), x + T, y + rr(10, 40)); g.stroke(); }
@@ -663,5 +663,16 @@ export function pWood(base = '#6a4428', seed = 43) {
   const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed);
   for (let y = 0; y < n; y += 32) { g.fillStyle = sh(base, (Rn() - .5) * .25); g.fillRect(0, y, n, 32); g.fillStyle = 'rgba(255,230,190,.14)'; g.fillRect(0, y + 2, n, 3); g.fillStyle = 'rgba(50,30,36,.5)'; g.fillRect(0, y + 29, n, 3);
     for (let k = 0; k < 3; k++) { g.strokeStyle = 'rgba(60,36,30,.18)'; g.lineWidth = 1.5; const yy = y + 8 + Rn() * 16; g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(n * .3, yy + (Rn() - .5) * 5, n * .7, yy + (Rn() - .5) * 5, n, yy); g.stroke(); } }
+  return c;
+}
+
+// corrugated iron, painted: crisp light/shadow ridges down the slope, a few panels in other greys and rust
+export function pCalamina(seed = 47) {
+  // painted, not physical: wide ridges and whole sheets in different greys and rust so the roof still reads from the street
+  const n = 256, c = cv(n, n), g = c.getContext('2d'), Rn = hrng(seed);
+  for (const px of [0, 128]) { const base = pk2(Rn, ['#98a2a8', '#a9aca4', '#8c959c', '#a3876c']); g.fillStyle = base; g.fillRect(px, 0, 128, n);
+    for (let x = px; x < px + 128; x += 21.33) { g.fillStyle = 'rgba(255,252,238,.36)'; g.fillRect(x + 2, 0, 5, n); g.fillStyle = 'rgba(64,64,92,.32)'; g.fillRect(x + 13, 0, 7, n); }
+    for (let k = 0; k < 2; k++) { const y0 = Rn() * n, h = 40 + Rn() * 80, cx = px + 20 + Rn() * 88; g.fillStyle = 'rgba(158,84,42,.42)'; g.beginPath(); g.ellipse(cx, y0, 16 + Rn() * 16, h / 2, 0, 0, 7); g.fill(); } }
+  g.fillStyle = 'rgba(56,54,70,.5)'; g.fillRect(0, 0, 3, n); g.fillRect(128, 0, 3, n); g.fillRect(0, 126, n, 3); // sheet overlaps
   return c;
 }
