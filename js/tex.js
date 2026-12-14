@@ -410,7 +410,7 @@ function niche(g, x, y, w, h, col) { g.fillStyle = sh(col, -.55); g.beginPath();
   g.fillStyle = sh(col, -.25); g.beginPath(); g.ellipse(x + w / 2, y + w * .55, w * .13, w * .15, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(x + w * .3, y + h - 4); g.quadraticCurveTo(x + w * .28, y + w * .7, x + w / 2, y + w * .68); g.quadraticCurveTo(x + w * .72, y + w * .7, x + w * .7, y + h - 4); g.fill();
   g.strokeStyle = sh(col, .2); g.lineWidth = 3; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, y + h); g.stroke(); }
 export function cathedralFacade() {
-  const W = 1024, H = 724, c = cv(W, H), g = c.getContext('2d'), base = '#b9a283', H17 = H * 17 / 24, gy = H - H17;
+  const W = 1024, H = 724, c = cv(W, H), g = c.getContext('2d'), base = '#a68a7c', H17 = H * 17 / 24, gy = H - H17;
   g.save(); g.beginPath(); g.moveTo(0, H); g.lineTo(0, gy); g.lineTo(W / 2, 0); g.lineTo(W, gy); g.lineTo(W, H); g.closePath(); g.clip();
   ashlar(g, 0, 0, W, H, base);
   // cornices
@@ -443,7 +443,7 @@ export function cathedralFacade() {
   return c;
 }
 export function towerFace(belfry) {
-  const W = 256, H = belfry ? 192 : 768, c = cv(W, H), g = c.getContext('2d'), base = '#b9a283';
+  const W = 256, H = belfry ? 192 : 768, c = cv(W, H), g = c.getContext('2d'), base = '#a68a7c';
   ashlar(g, 0, 0, W, H, base);
   if (belfry) {
     for (const x of [W * .5]) { g.fillStyle = sh(base, -.4); g.beginPath(); g.moveTo(x - 62, H - 14); g.lineTo(x - 62, 70); g.arc(x, 70, 62, Math.PI, 0); g.lineTo(x + 62, H - 14); g.fill(); g.fillStyle = '#0a0c12'; g.beginPath(); g.moveTo(x - 50, H - 14); g.lineTo(x - 50, 72); g.arc(x, 72, 50, Math.PI, 0); g.lineTo(x + 50, H - 14); g.fill();
