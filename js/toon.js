@@ -59,10 +59,14 @@ function hullMat(color = 0x1c1412, cut = null) {
       #endif
       vec4 nc = projectionMatrix * vec4( normalize( normalMatrix * inN ), 0.0 );
       vec2 nd = nc.xy; float nl = length( nd ); if ( nl > 1e-5 ) nd /= nl;
-      float hk = 1.0 - smoothstep( 0.8, 0.845, ( position.y - uCut.x ) / uCut.y );
-      gl_Position.xy += hk * nd * vec2( 1.0, uAsp ) * uW * gl_Position.w * clamp( 16.0 / gl_Position.w, 0.3, 1.0 );`);
+      // on the head (above the cut) the ink only draws the silhouette: front-facing parts of a face never get ink through eye sockets or lips
+      vec3 vN = normalize( normalMatrix * inN );
+      float hk = 1.0 - smoothstep( 0.8, 0.845, ( position.y - uCut.x ) / uCut.y ) * smoothstep( 0.05, 0.35, vN.z );
+      gl_Position.xy += hk * nd * vec2( 1.0, uAsp ) * uW * gl_Position.w * clamp( 16.0 / gl_Position.w, 0.3, 1.0 );
+      // push the ink shell back along the view ray (more with distance), so at range it never shows through faces, folds or lips
+      { float dpush = .025 + .012 * gl_Position.w; float w0 = gl_Position.w; gl_Position.z -= projectionMatrix[2][2] * dpush; gl_Position.w += dpush; gl_Position.xy *= gl_Position.w / w0; }`);
   };
-  m.customProgramCacheKey = () => 'ink2';
+  m.customProgramCacheKey = () => 'ink3';
   hullMats.set(key, m); return m;
 }
 

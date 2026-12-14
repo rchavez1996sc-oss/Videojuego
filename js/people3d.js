@@ -31,7 +31,9 @@ function dress(mat, mask, look, geo, dark, bbox) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBY = (position.y - uY.x) / uY.y; vHP = position;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vBY; varying vec3 vWP; varying vec3 vHP; uniform vec4 uHair, uHair2; uniform vec3 uHairC; uniform float uIsHair; uniform vec4 uFace, uFace2; uniform vec3 uEyeC; uniform sampler2D uMask; uniform float uMode, uTone, uShade, uDis, uT, uFlash; uniform vec3 uTop, uBot, uSkin; uniform float uSkinRef;
+      varying float vBY; varying vec3 vWP; varying vec3 vHP;
+      float p3ln(float d, float w, float aa) { return (1. - smoothstep(w - aa, w + aa, d)) * clamp(1.6 * w / aa, 0., 1.); }
+      uniform vec4 uHair, uHair2; uniform vec3 uHairC; uniform float uIsHair; uniform vec4 uFace, uFace2; uniform vec3 uEyeC; uniform sampler2D uMask; uniform float uMode, uTone, uShade, uDis, uT, uFlash; uniform vec3 uTop, uBot, uSkin; uniform float uSkinRef;
       float p3h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float p3n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
         return mix(mix(mix(p3h(i), p3h(i+vec3(1,0,0)), f.x), mix(p3h(i+vec3(0,1,0)), p3h(i+vec3(1,1,0)), f.x), f.y),
@@ -77,19 +79,30 @@ function dress(mat, mask, look, geo, dark, bbox) {
           if (gate > 0.) {
             vec3 base = uSkin * .95; float ex = abs(fx) - uFace2.y;
             // drawn eye: a dark oval under a bold upper lid stroke that flicks out at the outer corner; one small catch-light
-            vec2 e = vec2(ex / .074, (fy + .005) / .092); float eye = 1. - smoothstep(.9, .98, length(e));
-            float lidY = .092 - 3.2 * ex * ex + .3 * max(ex - .035, 0.); float lid = (1. - smoothstep(.014, .02, abs(fy - lidY))) * (1. - smoothstep(.088, .11, abs(ex + .005))) * step(-.08, ex);
-            float hl = 1. - smoothstep(.16, .26, length(e - vec2(.3, .35)));
-            float brow = (1. - smoothstep(.017, .024, abs(fy - .22 + 1.4 * ex * ex - .06 * ex))) * (1. - smoothstep(.09, .12, abs(ex + .01)));
-            float mouth = (1. - smoothstep(.011, .017, abs(fy + uFace2.z - 1.2 * fx * fx))) * (1. - smoothstep(.13, .17, abs(fx))); float lip = (1. - smoothstep(.0, .05, length(vec2(fx * .5, fy + uFace2.z + .07)))) * .35;
-            float nose = (1. - smoothstep(.011, .017, abs(fx - .06 + (fy + .2) * .25))) * smoothstep(-.38, -.33, fy) * (1. - smoothstep(-.24, -.18, fy)) * .45 + (1. - smoothstep(.02, .04, length(vec2((abs(fx) - .055) * 1.4, fy + .43)))) * .6;
-            float blush = (1. - smoothstep(0., .2, length(vec2((abs(fx) - .48) * .8, fy + .32)))) * .18;
+            // normal drawn eyes: almond with white, coloured iris + pupil + catch-light, bold upper lid, soft lower lid
+            float aa = max(fwidth(fy) * .75, .002), far = smoothstep(.009, .022, aa); // pixel size in face units: thin strokes fade instead of aliasing
+            float W = .15, q = clamp(1. - (ex / W) * (ex / W), 0., 1.), ey = fy + .005;
+            float yU = .072 * pow(q, .8), yL = -.046 * pow(q, .9), inE = step(abs(ex), W) * smoothstep(-aa, aa, yU - ey) * smoothstep(-aa, aa, ey - yL) * (1. - far);
+            float ir = length(vec2(ex + .004, ey - .004)), iris = (1. - smoothstep(.05 - aa, .05 + aa, ir)) * inE, pup = (1. - smoothstep(.022 - aa, .022 + aa, ir)) * inE; float dot0 = (1. - smoothstep(.045, .075, length(vec2(ex * .8, ey)))) * far;
+            float hl = (1. - smoothstep(.011 - aa * .5, .011 + aa * .5, length(vec2(ex - .014, ey - .02)))) * inE * (1. - smoothstep(.006, .012, aa));
+            float lid = (p3ln(abs(ey - yU - .004), .012, aa) * step(abs(ex), W + .025) * step(-W - .005, ex) + p3ln(length(vec2(ex - W - .02, ey - .01)), .013, aa)) * (1. - far);
+            float low = p3ln(abs(ey - yL), .006, aa) * step(abs(ex), W * .85) * .45;
+            float brow = p3ln(abs(fy - .2 + 1.6 * ex * ex - .05 * ex), .018, aa) * (1. - smoothstep(.15, .17, abs(ex + .01)));
+            // nose: one side stroke down the bridge and a clear curved base with nostrils
+            float nb = fy + .4 - 2.4 * fx * fx; float nose = (p3ln(abs(nb), .017, aa) * (1. - smoothstep(.07, .085, abs(fx)))
+              + p3ln(abs(fx - .065 + (fy + .24) * .2), .014, aa) * smoothstep(-.37, -.33, fy) * (1. - smoothstep(-.2, -.16, fy))
+              + p3ln(length(vec2((abs(fx) - .05) * 1.3, fy + .385)), .015, aa) * .8) * (1. - far * .8);
+            // mouth: a clean dark line with slightly lifted corners, and a short stroke for the lower lip
+            float my = fy + uFace2.z, mouth = p3ln(abs(my - .8 * fx * fx + 4. * pow(abs(fx), 3.)), .017, aa) * (1. - smoothstep(.15, .17, abs(fx)));
+            float lip = p3ln(abs(my + .045 - .5 * fx * fx), .01, aa) * (1. - smoothstep(.035, .055, abs(fx))) * .6 * (1. - far);
+            float blush = (1. - smoothstep(0., .2, length(vec2((abs(fx) - .48) * .8, fy + .32)))) * .14;
             vec3 fc = mix(base, vec3(.92, .52, .48) * base * 1.25, blush);
-            fc = mix(fc, base * vec3(.42, .28, .24), nose);
-            fc = mix(fc, mix(uHairC, vec3(.06, .04, .03), .4), brow);
-            fc = mix(fc, uEyeC, eye); fc = mix(fc, vec3(.95), hl * eye);
-            fc = mix(fc, vec3(.07, .045, .04), lid);
-            fc = mix(fc, base * vec3(.85, .55, .5), lip); fc = mix(fc, vec3(.28, .1, .09), mouth);
+            vec3 ink = vec3(.09, .055, .045);
+            fc = mix(fc, ink, clamp(nose, 0., 1.));
+            fc = mix(fc, mix(uHairC, ink, .4), brow);
+            fc = mix(fc, vec3(.96, .94, .9), inE); fc = mix(fc, uEyeC * 1.15 + .04, iris); fc = mix(fc, vec3(.02), pup); fc = mix(fc, vec3(1.), hl);
+            fc = mix(fc, ink, clamp(lid, 0., 1.)); fc = mix(fc, ink, low); fc = mix(fc, mix(uEyeC, ink, .5), dot0);
+            fc = mix(fc, ink, lip); fc = mix(fc, ink, mouth * (1. - far * .6));
             diffuseColor.rgb = mix(diffuseColor.rgb, fc, gate); } }
         if (uIsHair > .5 && uFace.w > 0.) { vec3 fd = vHP - uFace.xyz; float fx = fd.x / uFace.w, fy = fd.y / uFace.w, fz = fd.z * uFace2.x / uFace.w; if (fz > .2 && fy < .32 && abs(fx) < .75) discard; } // the model's own lash and brow cards: the drawn face has its own
         if (uIsHair > .5) { float hl = .4;
@@ -108,7 +121,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
         float sw = .55 + .45 * sin(vWP.y * 11. - uT * 4.) * sin(vWP.x * 7. + uT * 2.3);
         gl_FragColor.rgb += uShade * vec3(.12, .9, .78) * pow(fr, 2.2) * (.6 + .8 * sw) * 1.6; }`);
   };
-  m.customProgramCacheKey = () => 'p3dress14';
+  m.customProgramCacheKey = () => 'p3dress19';
   m.envMapIntensity = .55;
   return m;
 }
@@ -234,7 +247,7 @@ export function makePerson(kind, look) {
   const I = { root, model, near, far, mats, bones, mixer, cur: null, curName: '', acts: {}, lod: 0, hand: bones.mixamorigRightHand, prop: null };
   outfit(I, look, kind);
   for (const m of mats) charToon(m);
-  I.hulls = near.map(m => addHull(m)).filter(Boolean); // ink contour all round, face included, like a drawn character
+  I.hulls = near.map(m => addHull(m, undefined, [nbb.min.y, nbb.max.y - nbb.min.y])).filter(Boolean); // ink contour all round, face included, like a drawn character
   const gear = []; model.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.userData.isHull) gear.push(o); });
   for (const o of gear) { toon(o.material); if (!o.material.transparent) addHull(o); }
   I.gear = gear;
