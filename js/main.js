@@ -1120,7 +1120,11 @@ function fire() {
   for (const a of actors) { if (a === P || !a.alive) continue; // ray vs vertical capsule
     const ox = o.x - a.x, oz = o.z - a.z, A = d.x * d.x + d.z * d.z, B = 2 * (ox * d.x + oz * d.z), r = a.kind === 'dog' ? .35 : .32, Cc = ox * ox + oz * oz - r * r, disc = B * B - 4 * A * Cc; if (disc < 0) continue;
     const t = (-B - Math.sqrt(disc)) / (2 * A); if (t < camDistNow || t > bt) continue; const hy = o.y + d.y * t - a.y; const top = a.kind === 'dog' ? .7 : (a.fall > .5 ? .5 : 1.78); if (hy < 0 || hy > top) continue; bt = t; best = { a, hy }; }
+  let carHit = null; for (const c of cars) { if (!c.active || !c.g.visible || c.x == null || c.wreck > 0) continue; const h = carHit; const r = rayCar(c, o, d, bt); if (r && r.t < bt && r.t > camDistNow) { bt = r.t; carHit = r; best = null; } else carHit = h; }
   const hp = new THREE.Vector3(o.x + d.x * bt, o.y + d.y * bt, o.z + d.z * bt);
+  if (carHit) { const [fx0, fz0] = fwd(P.bike ? camYaw : P.face), mz0 = new THREE.Vector3(P.x + fx0 * .55 + fz0 * .18, P.y + (P.bike ? 1.62 : 1.42), P.z + fz0 * .55 - fx0 * .18); muzzle(mz0.x, mz0.y, mz0.z); tracer(mz0, hp); FX.muzzleSmoke(mz0.x, mz0.y, mz0.z, fx0, fz0); P.bloom = Math.min(1, P.bloom + .35); camPitch -= w.recoil; alertShots(P.x, P.z);
+    if (carHit.rider) shootRider(carHit.c, w.dmg * (carHit.head ? 2.6 : 1), d, carHit.head); else { FX.impact(hp.x, hp.y, hp.z, d.x, d.y, d.z, 'metal'); burst(hp.x, hp.y, hp.z, 16, 0xffe0a0, 5, .25); S.sfx('ricochet', .8); const c = carHit.c; c.honk = Math.max(c.honk || 0, 1); if (c.speed > 2) c.speed = Math.min(14, c.speed * 1.25); }
+    return; }
   const [fx, fz] = fwd(P.bike ? camYaw : P.face), mz = new THREE.Vector3(P.x + fx * .55 + fz * .18, P.y + (P.bike ? 1.62 : 1.42), P.z + fz * .55 - fx * .18);
   muzzle(mz.x, mz.y, mz.z); tracer(mz, hp); FX.muzzleSmoke(mz.x, mz.y, mz.z, fx, fz); fovKick = Math.max(fovKick, w.recoil * 40 + 1.2);
   if (id !== 'rev') FX.casing(mz.x - fx * .3, mz.y - .05, mz.z - fz * .3, fz, -fx, fx, fz);
@@ -1636,10 +1640,30 @@ const cars = [];
 // motos and mototaxis carry a rider; take a moto from its rider with E
 function carRider(c, dt) {
   if (c.kind !== 'honda' && c.kind !== 'tuktuk') return;
-  if (!c.rider && P3.ready && c.vh) { const look = civLook(); look.f = 0; const I = makePerson(Math.random() < .5 ? 'vip' : 'civ_c', look); play3(I, 'u_Driving_Loop', { fade: 0 });
+  if (!c.rider && P3.ready && c.vh) { const look = civLook(); look.f = 0; const I = makePerson(Math.random() < .5 ? 'vip' : 'civ_c', look); c.riderLook = look; play3(I, 'u_Driving_Loop', { fade: 0 });
     const sy = c.kind === 'honda' ? c.vh * .55 - .46 : c.vh * .36 - .46, sz = c.kind === 'honda' ? -.12 : (c.vbox.max.z * .38);
-    I.root.position.set(0, sy, sz); c.g.add(I.root); c.rider = I; }
+    I.root.position.set(0, sy, sz); c.g.add(I.root); c.rider = I; c.rsy = sy; c.rsz = sz; }
   if (c.rider && c.g.visible && Math.hypot(c.x - P.x, c.z - P.z) < 70) c.rider.mixer.update(dt);
+}
+// ray vs a traffic vehicle in its own frame (yaw only): body box, and the rider standing out above it
+function rayCar(c, o, d, maxT) {
+  const yaw = c.g.rotation.y, cs = Math.cos(-yaw), sn = Math.sin(-yaw), oy0 = c.g.position.y;
+  const lx = (o.x - c.x) * cs + (o.z - c.z) * sn, lz = -(o.x - c.x) * sn + (o.z - c.z) * cs, ly = o.y - oy0, dx = d.x * cs + d.z * sn, dz = -d.x * sn + d.z * cs, dy = d.y;
+  const slab = (x0, y0, z0, x1, y1, z1) => { let t0 = 0, t1 = maxT; for (const [oo, dd, a, b] of [[lx, dx, x0, x1], [ly, dy, y0, y1], [lz, dz, z0, z1]]) { if (Math.abs(dd) < 1e-6) { if (oo < a || oo > b) return null; continue; } let ta = (a - oo) / dd, tb = (b - oo) / dd; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return null; } return t0; };
+  let best = null;
+  if (c.rider && c.rsy != null) { const t = slab(-.3, c.rsy + .35, c.rsz - .38, .3, c.rsy + 1.75, c.rsz + .38); if (t != null) best = { t, c, rider: true, head: ly + dy * t > c.rsy + 1.45 }; }
+  const vb = c.vbox, hx = vb ? Math.max(-vb.min.x, vb.max.x) * (c.kind === 'honda' ? .5 : .95) : .95, hz = c.half || 2.3, top = c.vh ? c.vh * (c.kind === 'honda' ? .6 : .95) : 2.1;
+  const tb = slab(-hx, .15, -hz, hx, top, hz); if (tb != null && (!best || tb < best.t)) best = { t: tb, c };
+  return best;
+}
+// a shot rider is thrown off: the moto tips over and slides, the rider flies forward with the speed they had
+function shootRider(c, dmg, d, head) {
+  const h = c.g.rotation.y, [fx, fz] = fwd(h), v = c.v || c.speed || 6, wp = new THREE.Vector3(); c.rider.root.getWorldPosition(wp);
+  c.g.remove(c.rider.root); c.rider.root.traverse(o => o.geometry?.dispose?.()); c.rider = null;
+  const o = spawnCiv(wp.x, wp.z, c.riderLook ? { latent: false, look: c.riderLook } : { latent: false }); if (o) { o.y = wp.y + .4; o.face = h; knockDown(o, rnd(3, 4.5), fx, fz, v * .75, 2.2 + v * .12); damage(o, dmg, { dir: [d.x, d.z], kb: 0, gun: true, head, src: P }); S.sfx('hitflesh', 1.1); burst(wp.x, wp.y + 1.2, wp.z, 14, 0x8a1010, 3, .5); }
+  if (c.kind === 'honda') { const slide = Math.min(6, v * .45), B = makeBike(c.x + fx * slide, c.z + fz * slide, h, {}); B.fallen = true; B.lean = (Math.random() < .5 ? -1 : 1) * 1.42; S.sfx('crash', .7); burst(B.x, B.y + .3, B.z, 14, 0xfff0c0, 4, .3); FX.footDust(B.x, B.y, B.z, 2); c.active = false; c.g.visible = false; }
+  else { c.wreck = 40; S.sfx('crash', .5); } // the mototaxi rolls on driverless and stops
+  shake(.15);
 }
 function takeMoto(c) {
   c.active = false; c.g.visible = false; const h = c.vert ? (c.dir > 0 ? 0 : Math.PI) : (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
@@ -1649,6 +1673,7 @@ function takeMoto(c) {
 }
 function updCars(dt) {
   for (const c of cars) {
+    if (c.wreck > 0) { c.wreck -= dt; c.v = Math.max(0, (c.v || 0) - 5 * dt); if (c.v > 0) { c.pos += c.dir * c.v * dt; c.x = c.vert ? c.lane : c.pos; c.z = c.vert ? c.pos : c.lane; c.g.position.set(c.x, CT.warp(c.x, c.z), c.z); } if (c.wreck <= 0 && Math.hypot(c.x - P.x, c.z - P.z) > 60) { c.active = false; c.g.visible = false; } else if (c.wreck <= 0) c.wreck = 5; continue; }
     carRider(c, dt);
     if (!c.active || Math.hypot(c.x - P.x, c.z - P.z) > 220) { // respawn on a street near player
       const vert = Math.random() < .5, Ls = vert ? CT.XL : CT.ZL; const cands = Ls.filter(L => Math.abs(L.c - (vert ? P.x : P.z)) < 160 && L.w >= 8); if (!cands.length) { c.g.visible = false; continue; }
@@ -2102,6 +2127,6 @@ $('start').onclick = () => { if (!window.__ammoSeeded) { window.__ammoSeeded = 1
 };
 P.y = groundY(P.x, P.z); for (const a of actors) a.y = groundY(a.x, a.z);
 window.__U = { ints, get curInt() { return curInt; }, get hold() { return [holdIt && holdIt.label, holdT, !!keys.KeyE]; }, collide, topAt, spawnCiv, damage, kickAttack, knockDown, launchPlayer, cars, clues, composer, bloom, GRADE, PAINT, frustum: c => new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), inter: (f, o) => { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld); return f.intersectsSphere(s); }, P, actors, spots, CT, setStep: s => step = s, get step() { return step; }, get state() { return state; }, enemy, say, talkProf, startBoss: () => { P.x = spots.mirador.x - 20; P.z = spots.mirador.z + 10; step = 4; }, camera, scene, renderer, clues, giveWep, fire, setYaw: (y, p) => { camYaw = y; camPitch = p ?? camPitch; }, keys, mouse };
-window.__U.giveWep = giveWep; window.__U.fire = fire; window.__U.FX = FX; window.__U.CT = CT; window.__U.keepers = () => [...keepers.values()].length; window.__U.dog = dogFriend; window.__U.keys = keys; window.__U.pickups = pickups; window.__U.P = P; window.__U.mom = mom; window.__TOD = d => loadDayAssets().then(() => applyTOD(d)); window.__groundY = groundY; window.__U.bikes = bikes; window.__U.mountBike = mountBike;
+window.__U.giveWep = giveWep; window.__U.fire = fire; window.__U.camPitch = v => { camPitch = v; }; window.__U.aimAt = (x, y, z) => { const c = camera.position, dx = x - c.x, dz = z - c.z; camYaw = Math.atan2(dx, dz); camPitch = -Math.atan2(y - c.y, Math.hypot(dx, dz)); }; window.__U.FX = FX; window.__U.CT = CT; window.__U.keepers = () => [...keepers.values()].length; window.__U.dog = dogFriend; window.__U.keys = keys; window.__U.pickups = pickups; window.__U.P = P; window.__U.mom = mom; window.__TOD = d => loadDayAssets().then(() => applyTOD(d)); window.__groundY = groundY; window.__U.bikes = bikes; window.__U.mountBike = mountBike;
 loop();
 $('loading').classList.add('hide');

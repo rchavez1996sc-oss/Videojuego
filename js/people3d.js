@@ -63,7 +63,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
         float sl = dot(diffuseColor.rgb, vec3(.3, .59, .11)), ref = dot(uSkin, vec3(.3, .59, .11));
         vec3 tinted = uSkin * .94 * mix(1., clamp(sl / uSkinRef, .45, 1.18), .2);
         vec3 skin = mix(diffuseColor.rgb * vec3(.55, .45, .38), tinted, smoothstep(uSkinRef * .22, uSkinRef * .5, sl));
-        skin = mix(tinted, skin, smoothstep(.8, .84, vBY)); // body skin flat (no tattoos or photo detail); dark features only on the head
+        skin = mix(tinted, skin, max(smoothstep(.925, .95, vBY) * (1. - smoothstep(uSkinRef * .3, uSkinRef * .45, sl)), smoothstep(.74, .77, vBY) * (1. - smoothstep(.865, .88, vBY)) * (1. - smoothstep(uSkinRef * .5, uSkinRef * .7, sl)))); // whole body and face one flat painted skin tone; only dark hair on the scalp survives
         diffuseColor.rgb = mix(skin, cloth, cl);
         if (uHair2.z > .5) { // painted short haircut: hair down the sides and back, hairline over the forehead
           vec2 hd = vec2(vHP.x - uHair.x, (vHP.z - uHair.z) * uHair2.y) / uHair.w; float fz = hd.y / max(length(hd), 1e-3);
@@ -76,20 +76,22 @@ function dress(mat, mask, look, geo, dark, bbox) {
           float gate = smoothstep(.15, .45, fz) * (1. - cl) * (1. - smoothstep(1.05, 1.25, length(vec2(fx * .85, fy * .62 + .12))));
           if (gate > 0.) {
             vec3 base = uSkin * .95; float ex = abs(fx) - uFace2.y;
-            vec2 e = vec2(ex / .085, (fy + .01) / .105); float eye = 1. - smoothstep(.82, 1.02, length(e));
-            float lid = (1. - smoothstep(.016, .032, abs(fy - .075 + 2.2 * ex * ex))) * (1. - smoothstep(.1, .135, abs(ex + .012)));
-            float hl = 1. - smoothstep(.14, .24, length(e - vec2(.32, .36)));
-            float brow = (1. - smoothstep(.018, .04, abs(fy - .27 + 1.1 * ex * ex - .05 * ex))) * (1. - smoothstep(.12, .16, abs(ex + .01)));
-            float mouth = (1. - smoothstep(.016, .034, abs(fy + uFace2.z - 1.2 * fx * fx))) * (1. - smoothstep(.13, .17, abs(fx))); float lip = (1. - smoothstep(.0, .05, length(vec2(fx * .5, fy + uFace2.z + .07)))) * .35;
-            float nose = (1. - smoothstep(.016, .034, abs(fx - .06 + (fy + .2) * .25))) * smoothstep(-.42, -.36, fy) * (1. - smoothstep(-.14, -.06, fy)) * .55 + (1. - smoothstep(.02, .04, length(vec2((abs(fx) - .055) * 1.4, fy + .43)))) * .6;
+            // drawn eye: a dark oval under a bold upper lid stroke that flicks out at the outer corner; one small catch-light
+            vec2 e = vec2(ex / .074, (fy + .005) / .092); float eye = 1. - smoothstep(.9, .98, length(e));
+            float lidY = .092 - 3.2 * ex * ex + .3 * max(ex - .035, 0.); float lid = (1. - smoothstep(.014, .02, abs(fy - lidY))) * (1. - smoothstep(.088, .11, abs(ex + .005))) * step(-.08, ex);
+            float hl = 1. - smoothstep(.16, .26, length(e - vec2(.3, .35)));
+            float brow = (1. - smoothstep(.017, .024, abs(fy - .22 + 1.4 * ex * ex - .06 * ex))) * (1. - smoothstep(.09, .12, abs(ex + .01)));
+            float mouth = (1. - smoothstep(.011, .017, abs(fy + uFace2.z - 1.2 * fx * fx))) * (1. - smoothstep(.13, .17, abs(fx))); float lip = (1. - smoothstep(.0, .05, length(vec2(fx * .5, fy + uFace2.z + .07)))) * .35;
+            float nose = (1. - smoothstep(.011, .017, abs(fx - .06 + (fy + .2) * .25))) * smoothstep(-.38, -.33, fy) * (1. - smoothstep(-.24, -.18, fy)) * .45 + (1. - smoothstep(.02, .04, length(vec2((abs(fx) - .055) * 1.4, fy + .43)))) * .6;
             float blush = (1. - smoothstep(0., .2, length(vec2((abs(fx) - .48) * .8, fy + .32)))) * .18;
             vec3 fc = mix(base, vec3(.92, .52, .48) * base * 1.25, blush);
-            fc = mix(fc, base * vec3(.55, .4, .35), nose);
-            fc = mix(fc, mix(base, uHairC, .75), brow * .9);
+            fc = mix(fc, base * vec3(.42, .28, .24), nose);
+            fc = mix(fc, mix(uHairC, vec3(.06, .04, .03), .4), brow);
             fc = mix(fc, uEyeC, eye); fc = mix(fc, vec3(.95), hl * eye);
-            fc = mix(fc, vec3(.08, .05, .04), lid * .9);
-            fc = mix(fc, base * vec3(.85, .55, .5), lip); fc = mix(fc, vec3(.4, .15, .13), mouth * .85);
+            fc = mix(fc, vec3(.07, .045, .04), lid);
+            fc = mix(fc, base * vec3(.85, .55, .5), lip); fc = mix(fc, vec3(.28, .1, .09), mouth);
             diffuseColor.rgb = mix(diffuseColor.rgb, fc, gate); } }
+        if (uIsHair > .5 && uFace.w > 0.) { vec3 fd = vHP - uFace.xyz; float fx = fd.x / uFace.w, fy = fd.y / uFace.w, fz = fd.z * uFace2.x / uFace.w; if (fz > .2 && fy < .32 && abs(fx) < .75) discard; } // the model's own lash and brow cards: the drawn face has its own
         if (uIsHair > .5) { float hl = .4;
         #ifdef USE_MAP
         hl = dot(texture2D(map, vMapUv, 3.).rgb, vec3(.3, .59, .11));
@@ -97,7 +99,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
         diffuseColor.rgb = uHairC * (.9 + .25 * smoothstep(.2, .7, hl)); }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.01, .006, .018), uShade); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { float hd = smoothstep(.83, .87, vBY); if (hd > 0.) { vec3 fn = nonPerturbedNormal * .5 + vec3(0., 0., .5); fn = fn / max(length(fn), .05); normal = normalize(mix(normal, fn, hd * .4) + vec3(0., 0., 1e-3)); } }`)
+      { float hd = smoothstep(.83, .87, vBY); if (hd > 0.) { vec3 fn = nonPerturbedNormal * .5 + vec3(0., 0., .5); fn = fn / max(length(fn), .05); normal = normalize(mix(normal, fn, hd * .85) + vec3(0., 0., 1e-3)); } }`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       if (uFlash > .001) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .96, .9), uFlash);
       if (uDis > 0.) { float n = p3n(vWP * 9.) * .75 + p3n(vWP * 23.) * .25; float k = uDis * 1.15 - (vWP.y - floor(vWP.y)) * .0;
@@ -106,7 +108,7 @@ function dress(mat, mask, look, geo, dark, bbox) {
         float sw = .55 + .45 * sin(vWP.y * 11. - uT * 4.) * sin(vWP.x * 7. + uT * 2.3);
         gl_FragColor.rgb += uShade * vec3(.12, .9, .78) * pow(fr, 2.2) * (.6 + .8 * sw) * 1.6; }`);
   };
-  m.customProgramCacheKey = () => 'p3dress8';
+  m.customProgramCacheKey = () => 'p3dress14';
   m.envMapIntensity = .55;
   return m;
 }
@@ -232,7 +234,7 @@ export function makePerson(kind, look) {
   const I = { root, model, near, far, mats, bones, mixer, cur: null, curName: '', acts: {}, lod: 0, hand: bones.mixamorigRightHand, prop: null };
   outfit(I, look, kind);
   for (const m of mats) charToon(m);
-  I.hulls = near.map(m => addHull(m, undefined, [nbb.min.y, nbb.max.y - nbb.min.y])).filter(Boolean); // no ink on the face
+  I.hulls = near.map(m => addHull(m)).filter(Boolean); // ink contour all round, face included, like a drawn character
   const gear = []; model.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.userData.isHull) gear.push(o); });
   for (const o of gear) { toon(o.material); if (!o.material.transparent) addHull(o); }
   I.gear = gear;
